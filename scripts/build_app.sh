@@ -10,6 +10,7 @@ sed "s/__VERSION__/$VERSION/; s/__BUILD__/$BUILD/" packaging/Info.plist > "$APP/
 install -m 755 packaging/launcher.sh "$APP/Contents/MacOS/Forwardist"
 cp packaging/AppIcon.icns "$APP/Contents/Resources/"
 cp -R app/gui.py app/gui.html app/fonts app/engine "$APP/Contents/Resources/"
+mkdir -p "$APP/Contents/Resources/licenses" && cp -R packaging/licenses/. "$APP/Contents/Resources/licenses/" && cp LICENSE THIRD-PARTY-NOTICES.md "$APP/Contents/Resources/licenses/"
 find "$APP" -name __pycache__ -prune -exec rm -rf {} +
 if [ -d build/python ]; then mkdir -p "$APP/Contents/Resources/python"; cp -R build/python/arm64 build/python/x86_64 "$APP/Contents/Resources/python/"; fi
 if command -v codesign >/dev/null 2>&1; then codesign --force --deep --sign - "$APP"; codesign --verify --deep --strict "$APP"; fi

@@ -1,0 +1,46 @@
+name: Something isn't working
+description: Setup or forwarding doesn't do what it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Please don't paste message text, email addresses, phone numbers or passwords.** None of them are needed to fix a problem.
+  - type: input
+    id: version
+    attributes:
+      label: Forwardist version
+      description: In Finder, select Forwardist in Applications and press ⌘I.
+      placeholder: "1.0.0"
+    validations: {required: true}
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and chip
+      placeholder: "macOS 15.2, Apple silicon"
+    validations: {required: true}
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it go wrong?
+      options:
+        - Installing
+        - Checking the Mac
+        - Adding the reader
+        - Letting the reader see WhatsApp (Full Disk Access)
+        - Connecting Gmail
+        - The test email
+        - Messages stopped arriving
+        - Something else
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: {required: true}
+  - type: textarea
+    id: details
+    attributes:
+      label: Details shown on screen
+      description: If the window shows a "Details" section, copy its text here. Remove any address or name before posting.
+      render: text

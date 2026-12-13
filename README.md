@@ -50,7 +50,7 @@ Verification codes and card numbers are replaced with a short note before anythi
 WhatsApp for Mac ──read──▶ wacrawl (read-only) ──▶ Forwardist ──Gmail──▶ your assistant's inbox
 ```
 
-- **[wacrawl](https://github.com/openclaw/wacrawl)**, a small open-source reader, copies new messages from WhatsApp's database on your Mac. It can't send or change anything. It needs Full Disk Access, which the setup walks you through. Its download is pinned to one version and checked against a SHA-256 and its developer signature.
+- **[wacrawl](https://github.com/openclaw/wacrawl)**, a small open-source reader, copies new messages from the database WhatsApp for Mac already keeps on your disk. It can't send or change anything. Neither it nor Forwardist signs in to your WhatsApp account or talks to WhatsApp's servers. It needs Full Disk Access, which the setup walks you through. Its download is pinned to one version and checked against a SHA-256 and its developer signature.
 - **Forwardist** batches new messages and sends them from your Gmail over an encrypted connection. Your Gmail app password is kept in your Mac's Keychain, never in a file.
 - Two background tasks run while your Mac is awake. When it sleeps, messages wait and go out after it wakes.
 
@@ -59,6 +59,16 @@ WhatsApp for Mac ──read──▶ wacrawl (read-only) ──▶ Forwardist �
 ## Privacy
 
 Everything happens on your Mac. Forwardist has no server and collects nothing. The only things that leave your Mac are the emails you set up, sent from your own Gmail. Details in [PRIVACY.md](PRIVACY.md).
+
+## Questions
+
+**How do I update?** Run the install command again, or download the new `.dmg` from the [latest release](https://github.com/geffen-studio/forwardist/releases/latest). Your settings, the saved app password and the reader's Full Disk Access stay as they are.
+
+**What if my Mac is asleep or off?** Nothing is lost. New messages wait and go out after it wakes.
+
+**Does it work with Google Workspace accounts?** Only if the workspace allows app passwords. Some organisations turn them off.
+
+**Something isn't working.** Open an [issue](https://github.com/geffen-studio/forwardist/issues/new/choose). Please don't paste messages, email addresses or passwords.
 
 ## Remove it
 
@@ -74,4 +84,6 @@ gh attestation verify Forwardist-1.0.0.zip --repo geffen-studio/forwardist
 
 ## Licence
 
-MIT. Made by Geffen Studio.
+MIT. Made by Geffen Studio. Forwardist ships with Python and a font under their own permissive licences, listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Forwardist is an independent open-source project. It is not affiliated with, endorsed by or sponsored by Meta, WhatsApp, Google or Apple. WhatsApp is a trademark of WhatsApp LLC; Gmail is a trademark of Google LLC.
