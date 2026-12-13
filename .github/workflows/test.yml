@@ -1,0 +1,26 @@
+name: Tests
+on:
+  push: {branches: [main]}
+  pull_request:
+permissions: {contents: read}
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: "3.12"}
+      - run: pip install pytest==8.4.2
+      - run: python -m pytest -q tests
+  mac-app:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Bundle Python (pinned, checksum-verified)
+        run: scripts/bundle_python.sh
+      - name: Build and sign ad hoc
+        run: scripts/build_app.sh "$(cat VERSION)" "$GITHUB_RUN_NUMBER"
+      - name: The bundled Python has everything Forwardist imports
+        run: build/Forwardist.app/Contents/Resources/python/arm64/bin/python3 -c "import ssl, sqlite3, smtplib, http.server, tarfile, plistlib; print(ssl.OPENSSL_VERSION)"
+      - name: Setup page starts and answers
+        run: scripts/smoke.sh build/Forwardist.app

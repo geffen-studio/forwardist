@@ -1,0 +1,1090 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forwardist</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:"Archivo";src:url(/fonts/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+:root{
+  --night:#04070d;
+  --ink:#0b1320; --ink-2:#3a4a5e; --mute:#5b6b80; --line:rgba(11,19,32,.09); --line-2:rgba(11,19,32,.065); --line-ctl:#8a9ab0;
+  --side:#f2f4f7; --soft:#eef2f7; --card:#fff;
+  --blue:#0a6fe0; --blue-hi:#2a8bff; --blue-tint:#e3efff;
+  --green:#1f9d4c; --green-hi:#30d158; --green-bg:#e3f6e9; --amber:#a35204; --amber-bg:#fdf0df; --red:#b42318; --red-bg:#fdebe9;
+  --focus:#2a8bff; --ease:cubic-bezier(.16,1,.3,1); --spring:cubic-bezier(.34,1.56,.64,1);
+}
+*{box-sizing:border-box}
+html{background:var(--night)}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.5 "Archivo",-apple-system,BlinkMacSystemFont,sans-serif;font-stretch:100%;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+::selection{background:var(--blue-tint);color:var(--blue)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:8px}
+input{caret-color:var(--blue)}
+a{color:var(--blue);text-underline-offset:3px}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#bg,#fxc{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none}
+#bg{z-index:0}
+#fxc{z-index:20}
+
+/* window */
+.stage{position:relative;z-index:1;padding:44px 32px 28px;perspective:1800px}
+.win{max-width:1140px;margin:0 auto;padding:7px;border-radius:30px;background:rgba(255,255,255,.08);box-shadow:0 0 0 1px rgba(255,255,255,.15),0 60px 140px rgba(0,0,0,.65),0 0 110px rgba(10,132,255,.16);transform-origin:50% 30%}
+.win.enter{animation:winIn 1.15s var(--ease) both}
+.win.hold{opacity:0}
+@keyframes winIn{0%{opacity:0;transform:translateY(46px) rotateX(9deg) scale(.95);filter:blur(14px) brightness(1.7)}55%{filter:blur(0) brightness(1.12)}100%{opacity:1;transform:none;filter:none}}
+.core{border-radius:23px;overflow:hidden;background:#fbfcfe;box-shadow:inset 0 1px 0 #fff;min-height:620px;display:flex;flex-direction:column}
+.bar{height:56px;display:flex;align-items:center;gap:11px;padding:0 22px;border-bottom:1px solid var(--line);background:#f4f6f9}
+.mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(150deg,#2a8bff,#0a5fd0);color:#fff;display:grid;place-items:center;box-shadow:0 4px 12px rgba(10,111,224,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+.mark svg.i{width:17px;height:17px;stroke-width:2.1}
+.name{font-weight:760;font-stretch:118%;font-size:17px;letter-spacing:-.01em}
+.bar .ctx{margin-left:auto;font-size:13.5px;color:var(--mute);font-weight:550}
+.win.hold+.byline{opacity:0}
+.byline{transition:opacity .8s .4s;max-width:1140px;margin:18px auto 0;text-align:center;font-size:12.5px;color:rgba(200,214,232,.45);letter-spacing:.01em}
+.byline b{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green-hi);margin:0 8px 1px 0;vertical-align:middle;box-shadow:0 0 8px var(--green-hi)}
+
+main{flex:1;display:grid;grid-template-columns:262px 1fr;align-items:stretch}
+main.wide{display:block;padding:40px 48px 44px}
+
+/* setup progress (sidebar) */
+.track{background:var(--side);border-right:1px solid var(--line);padding:30px 20px 24px}
+.track h2{font-size:12px;font-weight:650;color:var(--mute);margin:4px 0 16px 4px;letter-spacing:.06em;text-transform:uppercase}
+.cp{position:relative;display:flex;gap:14px;padding:0 0 22px;background:none;border:0;font:inherit;color:inherit;text-align:left;width:100%;cursor:default;border-radius:12px}
+.cp.can{cursor:pointer}
+.cp .rail{position:absolute;left:11px;top:26px;bottom:0;width:2px;background:rgba(11,19,32,.09);overflow:hidden;border-radius:2px}
+.cp .rail i{position:absolute;inset:0;background:linear-gradient(var(--green-hi),var(--blue-hi));transform:scaleY(0);transform-origin:top;box-shadow:0 0 10px rgba(42,139,255,.7)}
+.cp.done .rail i{transform:scaleY(1)}
+.cp.pop .rail i{animation:railIn .8s .25s var(--ease) both}
+@keyframes railIn{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.cp:last-child .rail{display:none}
+.dot{position:relative;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(11,19,32,.16);display:grid;place-items:center;flex:none;margin-top:1px}
+.dot svg.i{width:14px;height:14px;stroke-width:2.8;color:#fff;opacity:0;transform:scale(0)}
+.cp.done .dot{background:var(--green-hi);box-shadow:0 4px 12px rgba(48,209,88,.45)}
+.cp.done .dot svg.i{opacity:1;transform:none}
+.cp.pop .dot{animation:dotPop .7s var(--spring) both}
+.cp.pop .dot svg.i{animation:dotPop .6s .12s var(--spring) both}
+.cp.pop .dot:after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--green-hi);animation:ring .9s var(--ease) both}
+@keyframes dotPop{from{transform:scale(0)}to{transform:none}}
+@keyframes ring{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(2.4)}}
+.cp.now .dot{box-shadow:0 0 0 2px var(--blue-hi),0 0 0 7px rgba(42,139,255,.16)}
+.cp.now .dot:before{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--blue-hi)}
+.cp.now .dot:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--blue-hi);opacity:0;animation:ping 2.4s var(--ease) infinite}
+.cp.bad .dot{background:var(--red-bg);box-shadow:0 0 0 2px var(--red)}
+@keyframes ping{0%{opacity:.5;transform:scale(.7)}80%,100%{opacity:0;transform:scale(1.45)}}
+.cp b{display:block;font-weight:650;font-size:15px;line-height:26px}
+.cp .sub{display:block;font-size:13px;color:var(--mute);line-height:1.35}
+.cp:not(.done):not(.now) b{color:#7d8ca0;font-weight:550}
+.cp.now .sub{color:var(--blue);font-weight:600}
+.cp.viewing{background:rgba(255,255,255,.7);box-shadow:0 0 0 1px var(--line);margin:0 -10px 0;padding:8px 10px 22px;width:calc(100% + 20px)}
+.cp.viewing .rail{left:21px;top:34px}
+.cp.can:hover b{color:var(--blue)}
+
+/* content */
+.card{display:flex;flex-direction:column;min-height:564px}
+.wide .card{min-height:0}
+.card .body{padding:48px 56px 32px;flex:1}
+.card .foot{display:flex;align-items:center;gap:12px;padding:18px 56px 22px;border-top:1px solid var(--line-2)}
+.card .foot .sp{flex:1}
+.wide .card .body{padding:0 0 8px}
+.wide .card .foot{padding:18px 0 0}
+h1{font-size:44px;line-height:1.04;font-weight:760;font-stretch:104%;letter-spacing:-.028em;margin:0 0 14px;text-wrap:balance}
+.lead{font-size:18px;color:var(--ink-2);max-width:56ch;margin:0 0 28px}
+p{margin:0 0 14px;max-width:62ch}
+.small{font-size:14px;color:var(--mute)}
+
+/* view entrance: only when the view changes */
+.in .body>*,.in>.grid2,.in .foot{animation:rise .75s var(--ease) both}
+.in .body>*:nth-child(2){animation-delay:.07s}.in .body>*:nth-child(3){animation-delay:.14s}.in .body>*:nth-child(4){animation-delay:.21s}.in .body>*:nth-child(n+5){animation-delay:.28s}
+.in .foot{animation-delay:.3s}.in>.grid2{animation-delay:.22s}
+.in h1{animation:wide 1s var(--ease) both}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes wide{from{opacity:0;transform:translateY(16px);filter:blur(8px);font-stretch:125%}to{opacity:1;transform:none;filter:none;font-stretch:104%}}
+
+/* buttons */
+.btn{position:relative;font:inherit;font-weight:650;font-size:16px;display:inline-flex;align-items:center;gap:10px;border:0;border-radius:999px;padding:0 24px;height:52px;cursor:pointer;background:linear-gradient(180deg,var(--blue-hi),var(--blue));color:#fff;overflow:hidden;transition:transform .18s var(--ease),box-shadow .18s,filter .18s;box-shadow:0 10px 26px rgba(10,111,224,.36),inset 0 1px 0 rgba(255,255,255,.3)}
+.btn:hover{transform:translateY(-1px);box-shadow:0 14px 32px rgba(10,111,224,.45),inset 0 1px 0 rgba(255,255,255,.3)}
+.btn:active{transform:scale(.97)}
+.btn .ic{width:38px;height:38px;margin-right:-17px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;transition:transform .25s var(--ease)}
+.btn .ic svg.i{width:18px;height:18px;stroke-width:2.3}
+.btn:hover .ic{transform:translateX(3px)}
+.btn:not(:disabled):not(.sec):not(.link):not(.danger):after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.4),transparent);transform:skewX(-18deg);animation:sheen 4.5s 1.2s ease-in-out infinite}
+@keyframes sheen{0%,70%{left:-40%}100%{left:130%}}
+.btn.sec{background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line),0 2px 8px rgba(11,19,32,.06)}
+.btn.sec:hover{box-shadow:0 0 0 1.5px var(--blue-hi),0 6px 16px rgba(11,19,32,.08)}
+.btn.sec .ic{background:var(--soft)}
+.btn.link{background:none;box-shadow:none;color:var(--blue);padding:0 8px}
+.btn.link:hover{text-decoration:underline;text-underline-offset:4px;transform:none}
+.btn.danger{background:#fff;color:var(--red);box-shadow:0 0 0 1px #e8b4ad}
+.btn.danger:hover{background:var(--red-bg)}
+.btn.danger.solid{background:var(--red);color:#fff;box-shadow:0 8px 20px rgba(180,35,24,.3)}
+.btn:disabled{opacity:.42;cursor:not-allowed;transform:none;box-shadow:none}
+.btn .spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+
+/* notes */
+.note{display:flex;gap:12px;align-items:flex-start;border-radius:14px;padding:14px 16px;font-size:15px;margin:20px 0 0;max-width:640px;animation:rise .5s var(--ease) both}
+.note svg.i{margin-top:1px}
+.note.ok{background:var(--green-bg);color:#0f5a36}
+.note.err{background:var(--red-bg);color:#8a1c12}
+.note.wait{background:var(--soft);color:var(--ink-2)}
+.note.warn{background:var(--amber-bg);color:#7a3d03}
+.note b{font-weight:650}
+.elapsed{display:block;margin-top:4px;font-size:14px;color:var(--mute)}
+
+/* route: WhatsApp -> Gmail -> assistant, drawn live */
+.route{position:relative;display:flex;justify-content:space-between;align-items:flex-start;margin:6px 0 26px;padding:34px 34px 30px;border-radius:22px;background:radial-gradient(120% 150% at 50% 0%,#14243a 0%,#08101c 68%);box-shadow:0 0 0 6px rgba(11,19,32,.04),0 0 0 7px var(--line),inset 0 1px 0 rgba(255,255,255,.09);overflow:hidden;isolation:isolate}
+.route canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.node{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;width:180px;min-width:0;color:#e9eff7}
+.node .ic{width:76px;height:76px;border-radius:23px;background:linear-gradient(160deg,#263a55,#111c2c);display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 0 0 1px rgba(140,180,230,.18),0 12px 30px rgba(0,0,0,.45);transition:transform .35s var(--spring)}
+.node .ic svg.i{width:32px;height:32px;stroke-width:1.7}
+.node:nth-child(2) .ic{color:#9de7b1}.node:nth-child(3) .ic{color:#c2dcff}.node:nth-child(4) .ic{color:#a9d3ff}
+.node b{font-size:15px;font-weight:650;margin-top:6px}
+.node span{font-size:13px;color:#8ea2ba;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.route.paused .node .ic{filter:saturate(0) brightness(.75)}
+
+/* checks list */
+.checks{list-style:none;padding:0;margin:0 0 8px;max-width:580px;border-top:1px solid var(--line-2)}
+.checks li{display:flex;gap:14px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line-2)}
+.badge{position:relative;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none}
+.badge svg.i{width:16px;height:16px;stroke-width:2.6}
+.badge.ok{background:var(--green-hi);color:#fff;box-shadow:0 4px 14px rgba(48,209,88,.4)}
+.badge.no{background:var(--red-bg);color:var(--red)}
+.badge.wait{background:var(--soft);color:var(--mute)}
+.checks.pop .badge{animation:dotPop .6s var(--spring) both}
+.checks.pop .badge.ok:after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--green-hi);animation:ring .9s var(--ease) both;animation-delay:inherit}
+.checks b{display:block;font-weight:650}
+.checks span{font-size:14px;color:var(--mute)}
+
+/* label (step 2) */
+.label{display:grid;grid-template-columns:auto 1fr;gap:8px 24px;border-radius:18px;padding:22px 26px;max-width:520px;font-size:15px;background:#fff;box-shadow:0 0 0 6px rgba(11,19,32,.035),0 0 0 7px var(--line),0 8px 24px rgba(11,19,32,.06)}
+.label dt{color:var(--mute)}.label dd{margin:0;font-weight:600}
+
+/* settings illustration (step 3) */
+.how{display:grid;grid-template-columns:minmax(0,400px) 1fr;gap:36px;align-items:start}
+.mac{border-radius:14px;background:#f5f5f6;border:1px solid #dedfe3;box-shadow:0 22px 50px rgba(11,19,32,.14);overflow:hidden;font-size:13.5px}
+.mac .tb{height:28px;background:#e9e9ec;display:flex;gap:7px;align-items:center;padding:0 11px}
+.mac .tb i{width:11px;height:11px;border-radius:50%;background:#d0d1d6}
+.mac .tt{font-weight:700;font-size:14.5px;padding:14px 16px 6px}
+.mac .r{display:flex;align-items:center;gap:10px;margin:0 10px;padding:9px 8px;border-top:1px solid #e3e4e8}
+.mac .r .ai{width:22px;height:22px;border-radius:6px;background:#cfd2d9}
+.mac .r.hl{background:#fff;border-radius:9px;border-top-color:transparent;box-shadow:0 0 0 2px var(--blue-hi),0 8px 20px rgba(42,139,255,.22);animation:hl 2.6s var(--ease) infinite}
+@keyframes hl{0%,100%{box-shadow:0 0 0 2px var(--blue-hi),0 8px 20px rgba(42,139,255,.22)}50%{box-shadow:0 0 0 2px var(--blue-hi),0 0 0 7px rgba(42,139,255,.14),0 8px 20px rgba(42,139,255,.22)}}
+.mac .r.hl .ai{background:var(--blue-hi)}
+.tog{margin-left:auto;width:32px;height:19px;border-radius:10px;background:#cfd2d9;position:relative}
+.tog:after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.tog.on{background:#34c759}.tog.on:after{left:15px}
+.mac .plus{display:flex;gap:2px;padding:10px 16px 14px;color:#6b6f78}.mac .plus span{width:22px;height:20px;border:1px solid #d5d6db;border-radius:4px;display:grid;place-items:center;font-size:14px;background:#fff}
+ol.do{margin:0;padding:0;list-style:none;counter-reset:s}
+ol.do li{counter-increment:s;display:flex;gap:12px;margin:0 0 16px;font-size:16px;line-height:1.45}
+ol.do li:before{content:counter(s);flex:none;width:26px;height:26px;border-radius:50%;background:var(--blue-tint);color:var(--blue);font-weight:700;font-size:14px;display:grid;place-items:center}
+
+
+/* access step: three moves, one at a time, each with a live demo */
+.moves{list-style:none;display:flex;gap:8px;margin:0 0 22px;padding:0;flex-wrap:wrap}
+.moves li{display:flex;align-items:center;gap:8px;height:34px;padding:0 14px 0 6px;border-radius:999px;background:var(--soft);font-size:14px;font-weight:600;color:var(--mute)}
+.moves li span{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#fff;font-size:12.5px;color:var(--mute);box-shadow:0 0 0 1px var(--line)}
+.moves li span svg.i{width:13px;height:13px;stroke-width:2.8}
+.moves li.now{background:var(--blue-tint);color:var(--blue)}.moves li.now span{background:var(--blue-hi);color:#fff;box-shadow:none}
+.moves li.past{color:var(--ink-2)}.moves li.past span{background:var(--soft);box-shadow:none}
+.moves li.done{color:var(--green)}.moves li.done span{background:var(--green-hi);color:#fff;box-shadow:none}
+.demo{position:relative;height:250px;max-width:640px;border-radius:20px;background:linear-gradient(160deg,#eef3fa,#e3eaf4);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.demo .mac{position:absolute;right:28px;top:26px;width:300px;transition:transform .7s var(--ease),opacity .7s}
+.demo .fnd{position:absolute;left:28px;top:56px;width:190px;border-radius:12px;background:#fbfbfc;border:1px solid #dedfe3;box-shadow:0 18px 40px rgba(11,19,32,.14);transition:transform .7s var(--ease),opacity .7s}
+.demo .fnd .tb{height:26px;background:#ececef;display:flex;gap:6px;align-items:center;padding:0 10px;border-radius:12px 12px 0 0}
+.demo .fnd .tb i{width:10px;height:10px;border-radius:50%;background:#d0d1d6}.demo .fnd .tb em{font-style:normal;font-size:11.5px;color:#6b6f78;margin-left:6px}
+.demo .file{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 0 20px;font-size:13px;font-weight:600}
+.exe{display:grid;place-items:center;width:46px;height:46px;border-radius:9px;background:#1d1f24;color:#38d16a;font:700 10px/1 ui-monospace,Menlo,monospace;box-shadow:0 4px 10px rgba(0,0,0,.25)}
+.demo .mac .ai.exe{width:22px;height:22px;border-radius:5px;font-size:6px;background:#1d1f24}
+.demo .ghost{position:absolute;left:0;top:0;opacity:0;pointer-events:none}
+.demo .ptr{position:absolute;left:0;top:0;width:20px;height:26px;opacity:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
+/* move 1: only Settings appears */
+.demo.s0 .fnd{opacity:0;transform:translateY(20px)}
+.demo.s0 .mac{right:50%;transform:translateX(50%)}
+.demo.s0 .mac .r.hl{display:none}
+.demo.s0 .mac{animation:openWin 3.6s var(--ease) infinite}
+@keyframes openWin{0%{opacity:0;transform:translateX(50%) scale(.9)}14%,86%{opacity:1;transform:translateX(50%) scale(1)}100%{opacity:0;transform:translateX(50%) scale(1)}}
+/* move 2: drag from the folder into the list */
+.demo.s1 .mac .r.hl{animation:rowIn 3.6s infinite}
+.demo.s1 .mac .r.hl{overflow:hidden}
+@keyframes rowIn{0%,58%{opacity:0;max-height:0;padding:0 8px;margin-top:0}66%,100%{opacity:1;max-height:44px}}
+.demo.s1 .ghost{animation:drag 3.6s var(--ease) infinite}
+@keyframes drag{0%,12%{opacity:0;transform:translate(100px,92px)}18%{opacity:.95;transform:translate(100px,92px) scale(1.05)}55%{opacity:.95;transform:translate(372px,104px) scale(.6)}62%,100%{opacity:0;transform:translate(372px,104px) scale(.5)}}
+.demo.s1 .ptr{animation:ptr1 3.6s var(--ease) infinite}
+@keyframes ptr1{0%{opacity:0;transform:translate(150px,190px)}10%{opacity:1;transform:translate(126px,118px)}18%{transform:translate(126px,118px) scale(.88)}55%{transform:translate(396px,128px) scale(.88)}62%{opacity:1;transform:translate(396px,128px)}80%,100%{opacity:0;transform:translate(420px,160px)}}
+/* move 3: flip the switch */
+.demo.s2 .fnd{opacity:.45}
+.demo.s2 .mac .r.hl .tog{animation:flip 3s infinite}
+.demo.s2 .mac .r.hl .tog:after{animation:knob 3s var(--spring) infinite}
+@keyframes flip{0%,40%{background:#cfd2d9}48%,100%{background:#34c759}}
+@keyframes knob{0%,40%{left:2px}48%,100%{left:15px}}
+.demo.s2 .ptr{animation:ptr2 3s var(--ease) infinite}
+@keyframes ptr2{0%{opacity:0;transform:translate(560px,220px)}20%{opacity:1;transform:translate(562px,126px)}40%{transform:translate(562px,126px) scale(1)}44%{transform:translate(562px,126px) scale(.85)}50%,80%{opacity:1;transform:translate(562px,126px) scale(1)}100%{opacity:0}}
+.demo.s3 .mac .r.hl .tog{background:#34c759}.demo.s3 .mac .r.hl .tog:after{left:15px}
+.demo.s3 .fnd{opacity:0}
+.demo.s3 .mac{right:50%;transform:translateX(50%)}
+
+
+/* review fixes */
+.need{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:14px 18px;border-radius:16px;background:var(--blue-tint);color:var(--ink);font-size:15px;margin:0 0 6px}
+.need b{font-weight:700;margin-right:4px}.need span{display:inline-flex;align-items:center;gap:8px;font-weight:600}.need svg.i{color:var(--blue);width:18px;height:18px}
+details.more{margin:4px 0 0;max-width:560px}details.more summary{cursor:pointer;color:var(--blue);font-weight:600;font-size:14.5px;list-style:none;display:inline-flex;align-items:center;gap:6px}
+details.more summary::-webkit-details-marker{display:none}details.more summary:after{content:"›";transition:transform .2s;display:inline-block}details.more[open] summary:after{transform:rotate(90deg)}
+details.more>*:not(summary){margin-top:12px}details.more p{font-size:15px;color:var(--ink-2)}
+.demo.err .mac .r.hl{box-shadow:0 0 0 2px var(--red),0 0 0 7px rgba(180,35,24,.14);animation:none}
+.demo.err .mac .r.hl .tog{animation:flip 2.4s infinite}.demo.err .mac .r.hl .tog:after{animation:knob 2.4s var(--spring) infinite}
+.gmock{max-width:420px;border-radius:16px;background:#fff;box-shadow:0 0 0 1px var(--line),0 14px 34px rgba(11,19,32,.1);padding:18px 20px;margin:0 0 16px;font-family:-apple-system,Roboto,Arial,sans-serif}
+.gmock .gt{font-size:17px;font-weight:600;margin-bottom:12px;color:#1f1f1f}
+.gmock .gr{display:flex;align-items:center;gap:12px;border:1px solid #c4c7c5;border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.gmock .gi{font-size:12px;color:#5f6368}.gmock .gv{font-size:15px;color:#1f1f1f;display:inline-flex;align-items:center}
+.gmock .gv i{width:1.5px;height:17px;background:#1a73e8;margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.gmock .gb{display:inline-block;background:#0b57d0;color:#fff;border-radius:999px;padding:8px 20px;font-size:14px;font-weight:600}
+.hint.good{color:var(--green);font-weight:600}
+.tip{display:flex;gap:10px;align-items:flex-start;max-width:560px;padding:12px 14px;border-radius:14px;background:var(--soft);font-size:14.5px;color:var(--ink-2);margin:0 0 14px}.tip svg.i{color:var(--blue);width:18px;height:18px;margin-top:1px}
+.what{font-size:15.5px;color:var(--ink-2);max-width:620px;margin:0 0 16px}
+p.consent{display:block;cursor:default;font-size:15px;max-width:680px}
+.leave{margin:26px 0 0;padding-top:18px;border-top:1px solid var(--line-2);text-align:right}
+.btn.danger-link{color:var(--red)}.btn.danger-link:hover{color:#8a1c12}
+#skip{font-size:14.5px!important;font-weight:600;padding:11px 20px!important;color:#fff!important;background:rgba(255,255,255,.14)!important;box-shadow:0 0 0 1px rgba(255,255,255,.22)}
+
+/* form (step 4) */
+.form{max-width:520px}
+.field{margin:0 0 20px}
+.field label{display:block;font-weight:650;font-size:15px;margin:0 0 7px}
+.field .hint{font-size:13.5px;color:var(--mute);margin:7px 0 0}
+.field input{width:100%;font:inherit;font-size:16px;padding:13px 16px;border-radius:14px;border:1.5px solid var(--line-ctl);background:#fff;color:var(--ink);transition:border-color .15s,box-shadow .25s var(--ease)}
+.field input::placeholder{color:#64758a}
+.field input:focus{outline:none;border-color:var(--blue-hi);box-shadow:0 0 0 5px rgba(42,139,255,.16)}
+.helpbox{background:var(--soft);border-radius:16px;padding:16px 20px;margin:10px 0 0;font-size:14.5px}
+.helpbox ol{margin:0;padding-left:20px}.helpbox li{margin:0 0 6px}
+.seg-ctl{display:inline-flex;background:var(--soft);border-radius:999px;padding:4px;gap:4px}
+.seg-ctl button{font:inherit;font-size:15px;font-weight:600;border:0;background:none;padding:9px 18px;border-radius:999px;color:var(--ink-2);cursor:pointer;transition:background .2s,color .2s,box-shadow .2s}
+.seg-ctl button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 2px 8px rgba(11,19,32,.12)}
+.seg-ctl button:disabled{cursor:not-allowed;opacity:.6}
+
+/* summary (step 5) */
+.sum{border-radius:18px;max-width:680px;margin:0 0 22px;background:#fff;box-shadow:0 0 0 6px rgba(11,19,32,.035),0 0 0 7px var(--line)}
+.sum div{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:13px 20px;align-items:baseline}.sum div+div{border-top:1px solid var(--line-2)}
+.sum dt{font-size:14px;color:var(--mute)}.sum dd{margin:0;font-weight:650;word-break:keep-all;overflow-wrap:normal}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px;max-width:680px;margin:0 0 22px}
+.two h3{font-size:15px;margin:0 0 8px;display:flex;gap:8px;align-items:center}
+.two ul{margin:0;padding-left:18px;color:var(--ink-2);font-size:15px}.two li{margin:0 0 4px}
+.consent{display:flex;gap:12px;align-items:flex-start;max-width:680px;padding:16px 18px;border-radius:16px;background:var(--soft);cursor:pointer;font-size:15px}
+.consent input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--blue);flex:none}
+
+/* status */
+.stline{display:flex;align-items:center;gap:10px;font-size:17px;color:var(--ink-2);margin:0 0 26px;flex-wrap:wrap;max-width:none}
+.stline .st{display:inline-flex;align-items:center;gap:8px;font-weight:650}
+.pill i{position:relative;width:10px;height:10px;border-radius:50%;background:currentColor;flex:none}
+.pill.ok{color:var(--green)}
+.pill.ok i:after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--green-hi);animation:ping 1.6s var(--ease) infinite}
+.pill.paused{color:var(--mute)}.pill.bad{color:var(--red)}.pill.warn{color:var(--amber)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:0 0 6px}
+.tile{border-radius:20px;padding:6px;background:rgba(11,19,32,.035);box-shadow:0 0 0 1px var(--line)}
+.tile>div{height:100%;border-radius:15px;background:#fff;padding:16px 20px;display:flex;align-items:center;gap:14px;box-shadow:0 1px 3px rgba(11,19,32,.06)}
+.tile .n{font-size:40px;font-weight:760;letter-spacing:-.02em;line-height:1;font-stretch:96%}
+.tile .l{font-size:13.5px;color:var(--mute);line-height:1.3}
+.odo{display:inline-flex;height:40px;overflow:hidden}
+.odo .col{display:flex;flex-direction:column;transition:transform 1.4s var(--ease)}
+.odo .col span{height:40px;line-height:40px}
+.grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;align-items:start;margin-top:22px}
+.panel{border-radius:22px;padding:6px;background:rgba(11,19,32,.035);box-shadow:0 0 0 1px var(--line)}
+.panel>.pin{border-radius:17px;background:#fff;padding:24px 26px;box-shadow:0 1px 3px rgba(11,19,32,.06)}
+.panel h2{font-size:17px;margin:0 0 14px;font-weight:700}
+.events{list-style:none;margin:0;padding:0}
+.events li{display:grid;grid-template-columns:72px 18px 1fr;gap:10px;align-items:start;padding:0 0 16px;position:relative}
+.events li:first-child{animation:rise .7s .3s var(--ease) both}
+.events li .t{font-size:14px;color:var(--mute);text-align:right}
+.events li .d{width:12px;height:12px;border-radius:50%;background:var(--green-hi);margin:5px 0 0 3px;position:relative;box-shadow:0 0 0 4px var(--green-bg)}
+.events li:not(:last-child) .d:after{content:"";position:absolute;left:5px;top:16px;width:2px;height:24px;background:var(--line)}
+.events li.pend .d{background:#f5a524;box-shadow:0 0 0 4px var(--amber-bg)}
+.events b{font-weight:600;font-size:15px}.events span{font-size:14px;color:var(--mute)}
+.empty{font-size:15px;color:var(--mute)}
+.acts{display:flex;flex-direction:column;gap:10px}
+.acts .btn{justify-content:flex-start;height:46px;font-size:15px}
+.acts hr{border:0;border-top:1px solid var(--line-2);margin:8px 0}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14.5px;margin:0 0 18px}
+.facts dt{color:var(--mute)}.facts dd{margin:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bigcheck{width:84px;height:84px;margin:0 0 18px}
+.bigcheck circle{stroke-dasharray:252;stroke-dashoffset:252;animation:draw .9s .15s var(--ease) forwards}
+.bigcheck path{stroke-dasharray:60;stroke-dashoffset:60;animation:draw .5s .8s var(--ease) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+
+/* advanced settings */
+.adv{list-style:none;margin:0;padding:0;max-width:720px}
+.adv > li{padding:22px 0;border-top:1px solid var(--line-2)}
+.adv > li:first-child{border-top:0;padding-top:4px}
+.adv .row{display:flex;gap:24px;align-items:flex-start;justify-content:space-between}
+.adv h3{font-size:16px;font-weight:650;margin:0 0 4px}
+.adv p{font-size:15px;color:var(--ink-2);margin:0;max-width:56ch}
+.adv .soft{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;padding:12px 14px;border-radius:14px;background:var(--soft);color:var(--ink-2);font-size:14.5px;max-width:60ch;animation:rise .5s var(--ease) both}
+.adv .soft svg.i{color:var(--blue);margin-top:1px;width:18px;height:18px}
+.adv .seg-ctl{margin-top:12px}
+.sw{flex:none;position:relative;width:48px;height:29px;border-radius:15px;border:0;background:var(--line-ctl);cursor:pointer;transition:background .25s;padding:0}
+.sw:after{content:"";position:absolute;top:3px;left:3px;width:23px;height:23px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(11,19,32,.3);transition:transform .35s var(--spring)}
+.sw[aria-checked=true]{background:var(--green-hi)}
+.sw[aria-checked=true]:after{transform:translateX(19px)}
+.sw:disabled{opacity:.5;cursor:default}
+.fv{display:flex;gap:12px;align-items:flex-start}
+.fv .badge{margin-top:1px}
+.fv .badge.ok{box-shadow:none}
+
+dialog{border:0;border-radius:24px;padding:0;max-width:480px;box-shadow:0 40px 100px rgba(0,0,0,.5);color:var(--ink)}
+dialog[open]{animation:pop .45s var(--spring) both}
+@keyframes pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+dialog::backdrop{background:rgba(4,7,13,.6);backdrop-filter:blur(6px)}
+dialog .in{padding:30px 32px 8px}
+dialog h2{margin:0 0 10px;font-size:24px;font-stretch:104%}
+dialog ul{margin:6px 0 16px;padding-left:20px;font-size:15px;color:var(--ink-2)}
+dialog .foot{display:flex;justify-content:flex-end;gap:10px;padding:16px 32px 26px}
+
+/* first open: messages swirl into the inbox */
+#intro{position:fixed;inset:0;z-index:30;overflow:hidden;pointer-events:none}
+#intro .bub{position:absolute;left:0;top:0;padding:12px 18px;border-radius:21px 21px 21px 7px;background:rgba(238,244,251,.96);color:#0b1320;font-size:18px;line-height:1.22;white-space:nowrap;box-shadow:0 14px 40px rgba(0,0,0,.4),inset 0 1px 0 #fff;will-change:transform,opacity,filter;opacity:0}
+#intro .bub small{display:block;font-size:12px;font-weight:650;color:#1c9e42;margin-bottom:2px}
+#intro .bub.me{background:#d9fdd3;border-radius:21px 21px 7px 21px}
+#intro .ttl{position:absolute;left:0;right:0;top:50%;transform:translateY(-58%);text-align:center}
+#intro .word{font-size:min(15vw,188px);line-height:1;font-weight:780;letter-spacing:-.04em;white-space:nowrap}
+#intro .word span{display:inline-block;opacity:0}
+#intro .sub{margin-top:26px;font-size:min(3.2vw,24px);color:#9fb0c5;opacity:0}
+#intro .sub b{color:#fff;font-weight:600}
+#intro .flash{position:absolute;inset:0;opacity:0;background:radial-gradient(circle at 50% 50%,#fff 0,rgba(200,228,255,.9) 18%,rgba(90,176,255,.35) 42%,rgba(10,132,255,0) 70%)}
+#skip{position:fixed;right:24px;bottom:20px;z-index:31;font:inherit;font-size:13px;color:rgba(220,230,242,.7);background:rgba(255,255,255,.08);border:0;border-radius:999px;padding:8px 14px;cursor:pointer}
+#skip:hover{background:rgba(255,255,255,.16);color:#fff}
+
+@media (max-width:820px){
+  .demo{height:auto;min-height:250px}.demo .fnd{display:none}.demo .mac,.demo.s1 .mac,.demo.s2 .mac{right:50%;transform:translateX(50%);width:min(300px,80%)}.demo .ghost,.demo .ptr{display:none}
+  .stage{padding:0}
+  .win{border-radius:0;padding:0;box-shadow:none}
+  .core{border-radius:0;min-height:100vh}
+  .byline{display:none}
+  main{display:block}
+  main.wide{padding:24px 18px 40px}
+  .track{display:flex;gap:0;border-right:0;border-bottom:1px solid var(--line);padding:18px 12px}
+  .track h2{display:none}
+  .cp,.cp.viewing{flex:1;flex-direction:column;align-items:center;text-align:center;padding:0;min-width:0;margin:0;width:auto;background:none;box-shadow:none}
+  .cp .rail,.cp.viewing .rail{left:calc(50% + 14px);right:calc(-50% + 14px);top:12px;bottom:auto;width:auto;height:2px}
+  .cp .rail i{transform:scaleX(0);transform-origin:left}.cp.done .rail i{transform:scaleX(1)}
+  .cp .sub{display:none}.cp b{font-size:12px;line-height:1.3;margin-top:6px}
+  .card{min-height:0}.card .body{padding:28px 22px}.card .foot{padding:14px 22px 22px;flex-direction:column-reverse;align-items:stretch;gap:10px}.card .foot .sp{display:none}.card .foot .btn{justify-content:center}
+  h1{font-size:32px}.how,.two,.grid2,.tiles{grid-template-columns:1fr}.sum div{grid-template-columns:1fr;gap:2px}
+  .route{flex-direction:column;align-items:center;gap:64px;padding:28px 18px}
+}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.8 6.8L12 13l8.2-6.2"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 19.5l1.2-3.6A7.5 7.5 0 1 1 9 18.6z"/><path d="M9 10.5h6M9 13.5h4"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13.5L6 5h12l3 8.5V18a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/><path d="M3 13.5h5.2l1.6 2.5h4.4l1.6-2.5H21"/></symbol>
+  <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="1.8"/><path d="M2 19h20"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4.3 7.7L12 12l7.7-4.3M12 12v8.6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.5V11"/><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 4.2L2.6 17.7A2 2 0 0 0 4.3 20.7h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 17h.01"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5.5v13M15 5.5v13"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 5.5l11 6.5-11 6.5z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 11.5L20 4l-6.5 16-2.7-6.3z"/><path d="M10.8 13.7L20 4"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4.2L19 9.2 14.8 5 4 15.8z"/><path d="M13 6.8l4.2 4.2"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13.5 6.5L19 12l-5.5 5.5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M10.5 6.5L5 12l5.5 5.5"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.6L4 8.5M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.6L20 15.5M20 20v-4.5h-4.5"/></symbol>
+</svg>
+
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="stage">
+  <div class="win hold" id="win"><div class="core">
+    <header class="bar">
+      <span class="mark"><svg class="i"><use href="#i-mail"/></svg></span>
+      <span class="name">Forwardist</span>
+      <span class="ctx" id="ctx"></span>
+    </header>
+    <main id="main"></main>
+  </div></div>
+  <p class="byline"><b></b>Runs on this Mac only · No account · Made by Geffen Studio</p>
+</div>
+<canvas id="fxc" aria-hidden="true"></canvas>
+
+<dialog id="dlg-remove">
+  <div class="in">
+    <h2>Remove Forwardist?</h2>
+    <p class="small" style="margin:0">This stops forwarding and deletes from this Mac:</p>
+    <ul>
+      <li>the background tasks</li>
+      <li>the local copy of your chats it made, and its queue</li>
+      <li>the saved app password and settings</li>
+      <li>the reader (wacrawl) and the app's folder in your Library</li>
+    </ul>
+    <p class="small" style="margin:0">WhatsApp itself is not touched. Emails already sent stay sent.</p>
+  </div>
+  <div class="foot"><button class="btn sec" data-close>Cancel</button><button class="btn danger solid" id="b-remove-yes"><svg class="i"><use href="#i-trash"/></svg>Remove</button></div>
+</dialog>
+
+<script>
+"use strict";
+const T = "__TOKEN__";
+const $ = (s, el = document) => el.querySelector(s);
+const ico = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let fdaStage = 0, gStage = 0, autoInstall = false, S = null, view = null, started = false, editing = false, busy = null, note = {}, removed = false, openedSettings = false, emailPart = "gmail", justDone = false, advanced = false;
+let form = {account: "", dest: "", password: "", backfill: "0"};
+
+async function api(p, body) {
+  const r = await fetch(p, {method: "POST", headers: {"X-Token": T, "Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+  if (!r.ok) throw new Error("http " + r.status);
+  return r.json();
+}
+
+const STEPS = [
+  {id: "mac", t: "Check this Mac", d: "Mac checked"},
+  {id: "reader", t: "Install the reader", d: "Reader installed"},
+  {id: "access", t: "Allow access", d: "Access allowed"},
+  {id: "email", t: "Connect email", d: "Email connected"},
+  {id: "on", t: "Turn it on", d: "Turned on"},
+];
+
+function flags() {
+  const s = S, st = s.status || {};
+  const d = [
+    s.mac_ok && s.arch_ok && s.whatsapp,
+    !!s.wacrawl,
+    !!st.archive_last_import,
+    !!(st.initialized && st.keychain && s.test_confirmed),
+    !!(st.enabled && st.agents && st.agents.send && st.agents.import),
+  ];
+  for (let i = 1; i < 5; i++) d[i] = d[i] && d[i - 1];
+  return d;
+}
+const installed = () => { const st = S.status || {}; return !!(st.initialized && st.agents && st.agents.send && st.agents.import); };
+
+const ERR = [
+  [/16 letters/i, "An app password is 16 letters. Copy it again from Google."],
+  [/app password missing/i, "Enter the app password from Google."],
+  [/rejected|password not found|auth/i, "Google didn't accept the app password. Check it belongs to this Gmail address, or create a new one."],
+  [/bad-email|invalid email/i, "One of the email addresses doesn't look right."],
+  [/same-email|must differ/i, "The assistant's address must be different from your Gmail."],
+  [/download failed/i, "The download didn't finish. Check your internet connection and try again."],
+  [/checksum|signature/i, "The download didn't pass the safety check, so it wasn't installed. Try again later."],
+  [/Full Disk Access|blocked|20 minutes/i, "macOS hasn't allowed access yet. Make sure the switch next to wacrawl is on, then check again."],
+  [/SMTP|timed out|OSError|smtp/i, "Couldn't reach Gmail. Check your internet connection and try again."],
+  [/another|busy/i, "Still working on the last step. Try again in a moment."],
+];
+const human = raw => { for (const [re, t] of ERR) if (re.test(raw || "")) return t; return "Something went wrong: " + esc(raw); };
+
+function ago(sec) {
+  if (!sec) return "not yet";
+  const m = Math.round((Date.now() / 1000 - sec) / 60);
+  if (m < 1) return "just now"; if (m < 60) return m + " min ago";
+  const h = Math.round(m / 60); return h < 24 ? h + (h === 1 ? " hour ago" : " hours ago") : Math.round(h / 24) + " days ago";
+}
+const clock = sec => new Date(sec * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+const isoSec = iso => iso ? Date.parse(iso.slice(0, 19) + "Z") / 1000 : null;
+
+/* ---------- render ---------- */
+let lastKey = "", prevDone = null, seenMac = false, celebrated = false, lastSent = null;
+function render() {
+  const m = $("#main");
+  let key;
+  if (removed) { key = "removed"; m.className = "wide"; m.innerHTML = removedView(); $("#ctx").textContent = ""; }
+  else {
+    const d = flags();
+    if (installed() && !editing && advanced) { key = "adv"; m.className = "wide"; m.innerHTML = advancedView(); $("#ctx").textContent = "Advanced settings"; }
+    else if (installed() && !editing) { key = "status" + (justDone ? "-done" : ""); m.className = "wide"; m.innerHTML = statusView(); $("#ctx").textContent = ""; }
+    else if (!started && !d[1] && !(S.status || {}).initialized && !busy) { key = "welcome"; m.className = "wide"; m.innerHTML = welcomeView(); $("#ctx").textContent = "About 5 minutes"; }
+    else {
+      const first = d.indexOf(false);
+      const cur = view != null ? view : (first === -1 ? 4 : first);
+      key = "step" + cur + (cur === 2 ? "f" + (d[2] ? 3 : note.access && note.access.kind === "err" ? 2 : fdaStage) : "") + (cur === 3 ? emailPart + (emailPart === "gmail" ? gStage : "") + (S.test_sent && !S.test_confirmed && !note.emailEdit ? "t" : "") : "");
+      m.className = "";
+      m.innerHTML = trackView(d, first, cur) + `<section class="card" aria-live="polite">${stepView(cur, d)}</section>`;
+      $("#ctx").textContent = editing ? "Changing settings" : `Step ${cur + 1} of 5`;
+      prevDone = d;
+      if (cur === 1 && !d[1] && !busy && !note.reader && !autoInstall) { autoInstall = true; setTimeout(() => { if (!busy && !flags()[1]) ACT.install(); }, 700); }
+    }
+  }
+  if (key !== lastKey) { m.classList.remove("in"); void m.offsetWidth; m.classList.add("in"); lastKey = key; }
+  wire();
+  FX.after(key);
+}
+
+function trackView(d, first, cur) {
+  const sub = [
+    d[0] ? `macOS ${esc(S.mac)}` : "",
+    d[1] ? "Installed and verified" : "",
+    d[2] ? "WhatsApp readable" : "",
+    d[3] ? (S.test_skipped ? "Test email sent, not checked yet" : "Test email received") : "",
+    d[4] ? "Running" : "",
+  ];
+  return `<nav class="track" aria-label="Setup progress"><h2>Setup</h2>` + STEPS.map((s, i) => {
+    const pop = prevDone && d[i] && !prevDone[i];
+    const cls = ["cp", d[i] ? "done" : "", i === first ? "now" : "", i === cur ? "viewing" : "", d[i] ? "can" : "", pop ? "pop" : ""].join(" ");
+    const sl = d[i] ? sub[i] : i === 0 && S && (S.mac_ok === false || !S.whatsapp || S.arch_ok === false) ? "Needs attention" : i === first ? "Waiting for you" : "Not started";
+    return `<button class="${cls}" data-goto="${i}" ${d[i] || i === first ? "" : "disabled"} aria-current="${i === cur ? "step" : "false"}">
+      <span class="dot">${ico("check")}</span><span class="rail"><i></i></span>
+      <span class="lbl"><b>${d[i] ? s.d : s.t}</b><span class="sub">${sl}</span></span></button>`;
+  }).join("") + `</nav>`;
+}
+
+function routeHTML(cls = "", seg1 = "", seg2 = "") {
+  const st = (S && S.status) || {};
+  return `<div class="route ${cls}" data-s1="${seg1}" data-s2="${seg2}" role="img" aria-label="WhatsApp on this Mac, to your Gmail, to your assistant's inbox"><canvas></canvas>
+    <div class="node"><span class="ic">${ico("chat")}</span><b>WhatsApp</b><span>on this Mac</span></div>
+    <div class="node"><span class="ic">${ico("mail")}</span><b>Your Gmail</b><span>${esc(st.account || "sends the email")}</span></div>
+    <div class="node"><span class="ic">${ico("inbox")}</span><b>Your assistant</b><span>${esc(st.dest || "gets it in their inbox")}</span></div>
+  </div>`;
+}
+
+function welcomeView() {
+  return `<section class="card"><div class="body">
+    <h1>Your WhatsApp, in your assistant's inbox</h1>
+    <p class="lead">New WhatsApp messages on this Mac are emailed to your assistant. Runs on this Mac only, no account needed.</p>
+    ${routeHTML()}
+    <div class="need"><b>You'll need</b><span>${ico("mail")}Your Gmail address</span><span>${ico("inbox")}Your assistant's email address</span><span>${ico("shield")}2-Step Verification on that Gmail</span></div>
+  </div><div class="foot"><span class="small">About 5 minutes</span><span class="sp"></span><button class="btn" data-act="start">Get started<span class="ic">${ico("arrow")}</span></button></div></section>`;
+}
+
+function noteHTML(k) {
+  const n = note[k]; if (!n) return "";
+  const icon = n.kind === "ok" ? "check" : n.kind === "err" ? "alert" : n.kind === "warn" ? "alert" : "refresh";
+  return `<div class="note ${n.kind}" role="${n.kind === "err" ? "alert" : "status"}">${ico(icon)}<div>${n.html}${n.kind === "wait" ? '<span class="elapsed" data-elapsed>Working…</span>' : ""}</div></div>`;
+}
+const btn = (label, act, opts = {}) => {
+  const working = busy === act;
+  return `<button class="btn ${opts.cls || ""}" data-act="${act}" ${opts.disabled || (busy && busy !== act) || working ? "disabled" : ""}>${working ? '<span class="spin"></span>' : (opts.icon ? ico(opts.icon) : "")}${working ? (opts.busyLabel || label) : label}${opts.after && !working ? `<span class="ic">${ico(opts.after)}</span>` : ""}</button>`;
+};
+const foot = (left, right) => `<div class="foot">${left || ""}<span class="sp"></span>${right || ""}</div>`;
+
+function stepView(i, d) {
+  const st = S.status || {};
+  if (i === 0) {
+    const pop = !seenMac; seenMac = true;
+    const row = (ok, b, sp, k, extra = "") => `<li><span class="badge ${ok ? "ok" : "no"}" style="animation-delay:${.35 + k * .45}s">${ico(ok ? "check" : "x")}</span><div><b>${b}</b><span>${sp}</span>${extra}</div></li>`;
+    const arch = S.arch === "arm64" ? "Apple silicon" : S.arch === "x86_64" ? "Intel" : esc(S.arch);
+    const n = [S.mac_ok, S.whatsapp, S.arch_ok].filter(x => !x).length;
+    return `<div class="body"><h1>${d[0] ? "This Mac is ready" : n > 1 ? "This Mac needs a few things first" : "This Mac needs one thing first"}</h1>
+      <p class="lead">${d[0] ? "Everything needed is here." : "Fix what's marked below. This page checks again by itself when you come back."}</p>
+      <ul class="checks ${pop ? "pop" : ""}">
+        ${row(S.mac_ok, "macOS " + esc(S.mac || "unknown"), S.mac_ok ? "Supported" : "Needs macOS 13 (Ventura) or newer. Update in System Settings › General › Software Update.", 0)}
+        ${row(S.whatsapp, "WhatsApp for Mac", S.whatsapp ? "Installed" : "Install the WhatsApp app and sign in. WhatsApp Web in a browser isn't enough.", 1, S.whatsapp ? "" : `<p style="margin:10px 0 0">${btn("Get WhatsApp for Mac", "getWhatsApp", {cls: "sec", icon: "ext"})}</p>`)}
+        ${row(S.arch_ok, arch, S.arch_ok ? "Supported" : "This type of Mac isn't supported.", 2)}
+      </ul></div>` + foot("", d[0] ? btn("Continue", "next", {after: "arrow"}) : btn("Check again", "recheck", {cls: "sec", icon: "refresh"}));
+  }
+  if (i === 1) {
+    const failed = note.reader && note.reader.kind === "err";
+    return `<div class="body"><h1>${d[1] ? "Reader added" : failed ? "The reader didn't install" : "Adding the reader"}</h1>
+      <p class="lead">A small open-source helper that reads WhatsApp on this Mac. It can't send or change anything.</p>
+      <details class="more"><summary>Details</summary><dl class="label"><dt>Name</dt><dd>wacrawl 0.4.1 · MIT licence</dd><dt>Download</dt><dd>About 5 MB, signature checked</dd></dl></details>
+      ${noteHTML("reader")}</div>` + foot("", d[1] ? btn("Continue", "next", {after: "arrow"}) : btn(failed ? "Try again" : "Add the reader", "install", {busyLabel: "Adding…"}));
+  }
+  if (i === 2) {
+    const stage = d[2] ? 3 : note.access && note.access.kind === "err" ? 2 : fdaStage;
+    const err = note.access && note.access.kind === "err";
+    const moves = ["Open Settings", "Add the reader", "Switch it on"];
+    const pills = `<ol class="moves" aria-label="Three moves">${moves.map((m, k) => `<li class="${d[2] ? "done" : k < stage ? "past" : k === stage ? "now" : ""}"><span>${d[2] ? ico("check") : k + 1}</span>${m}</li>`).join("")}</ol>`;
+    const copy = [
+      ["Let the reader see WhatsApp", "WhatsApp keeps your messages in a protected folder, so macOS asks you once to give the reader <b>Full Disk Access</b>. It takes three small moves. Settings opens on top of this window, so come back here after each move."],
+      ["Add the reader to the list", "Click below. A folder opens with <b>wacrawl</b> in it. Drag it into the list in Settings, then come back here."],
+      [err ? "The switch isn't on yet" : "Switch it on", err ? "Find <b>wacrawl</b> in the list in Settings and turn its switch on, as shown below. Your Mac will ask for your password." : "Turn on the switch next to <b>wacrawl</b>. Your Mac will ask for your password. Then come back here."],
+      ["WhatsApp can be read", "That was the only permission. On to email."],
+    ][stage];
+    const foots = [
+      foot("", btn("Open Settings", "fda", {icon: "ext"})),
+      foot(btn("Open Settings again", "fda", {cls: "link"}), btn("Show me the reader", "reveal", {after: "arrow"})),
+      foot(btn("Open Settings", "fda", {cls: "link"}) + btn("Show the reader", "reveal", {cls: "link"}), btn("I switched it on", "import", {icon: "check", busyLabel: "Checking…"})),
+      foot("", btn("Continue", "next", {after: "arrow"})),
+    ][stage];
+    return `<div class="body"><h1>${copy[0]}</h1>
+      <p class="lead">${copy[1]}</p>
+      ${pills}
+      <div class="demo s${stage}${err ? " err" : ""}" aria-hidden="true">
+        <div class="fnd"><div class="tb"><i></i><i></i><i></i><em>bin</em></div><div class="file"><span class="exe">exec</span>wacrawl</div></div>
+        <div class="mac"><div class="tb"><i></i><i></i><i></i></div><div class="tt">Full Disk Access</div>
+          <div class="r"><span class="ai"></span>Backup Utility<span class="tog on"></span></div>
+          <div class="r hl"><span class="ai exe">exec</span><b>wacrawl</b><span class="tog"></span></div>
+          <div class="r"><span class="ai"></span>File Sync<span class="tog"></span></div>
+          <div class="plus"><span>+</span><span>−</span></div></div>
+        <span class="ghost"><span class="exe">exec</span></span>
+        <svg class="ptr" viewBox="0 0 26 34"><path d="M2 2v26l7-6.5 4.6 10 4-1.8-4.5-9.8H22z" fill="#111" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
+      </div>${noteHTML("access")}</div>` + foots;
+  }
+  if (i === 3) {
+    if (S.test_sent && !S.test_confirmed && !note.emailEdit) {
+      return `<div class="body"><h1>Did your assistant get the test email?</h1>
+        <p class="lead">We sent a short test from <b>${esc(st.account)}</b> to <b>${esc(st.dest)}</b>. It has no WhatsApp content.</p>
+        ${routeHTML("test")}
+        ${note.missing ? `<div class="note warn">${ico("alert")}<div><b>Let's find it.</b> Check the spam folder first. If it's not there, the address may have a typo.<p style="margin:12px 0 0;display:flex;gap:10px;flex-wrap:wrap">${btn("Send it again", "resend", {cls: "sec", busyLabel: "Sending…"})}${btn("Fix the address", "editEmail", {cls: "sec", icon: "edit"})}</p></div></div>` : `<p class="small">It usually arrives within a minute. Can't check that inbox now? You can continue and check later.</p>`}
+        ${noteHTML("email")}</div>` +
+        foot(btn("It didn't arrive", "notArrived", {cls: "sec"}), btn("Continue without checking", "skipCheck", {cls: "link"}) + btn("Yes, it arrived", "confirm", {icon: "check"}));
+    }
+    const haveKey = !!(st.keychain && st.account);
+    if (emailPart === "gmail") {
+      const acct = form.account || st.account || "";
+      const pills = `<ol class="moves" aria-label="Three moves">${["Your Gmail", "Get a password", "Paste it"].map((m, k) => `<li class="${k < gStage ? "done" : k === gStage ? "now" : ""}"><span>${k < gStage ? ico("check") : k + 1}</span>${m}</li>`).join("")}</ol>`;
+      const back = editing ? btn("Cancel", "cancelEdit", {cls: "sec"}) : note.emailEdit && S.test_sent ? btn("Back", "backTest", {cls: "sec", icon: "back"}) : btn("Back", "prevStep", {cls: "sec", icon: "back"});
+      if (gStage === 0) return `<div class="body"><h1>Connect your Gmail</h1>
+        <p class="lead">Messages are sent from your own Gmail, so they arrive like a normal email.</p>${pills}
+        <div class="form"><div class="field"><label for="f-acct">Your Gmail address</label><input id="f-acct" type="email" autocomplete="email" placeholder="you@gmail.com" value="${esc(acct)}"></div></div>
+        ${noteHTML("email")}</div>` + foot(back, btn("Continue", "gmailAddr", {after: "arrow"}));
+      if (gStage === 1) return `<div class="body"><h1>Get an app password</h1>
+        <p class="lead">Google gives you a separate 16-letter password just for Forwardist. Your real Gmail password stays private.</p>${pills}
+        <div class="gmock" aria-hidden="true"><div class="gt">App passwords</div><div class="gr"><span class="gi">App name</span><span class="gv">Forwardist<i></i></span></div><span class="gb">Create</span></div>
+        <p class="small">Signed in to Google as <b>${esc(acct)}</b> · <a href="#" data-act="gChange">Use another address</a></p>
+        <p class="tip">${ico("shield")}<span>Google only offers app passwords when <b>2-Step Verification</b> is on. Not on yet? <a href="#" data-url="https://myaccount.google.com/signinoptions/twosv">Turn it on first</a>, then come back here.</span></p>
+        ${noteHTML("email")}</div>` + foot(back + btn("I already have one", "havePw", {cls: "link"}), btn("Open Google", "openGoogle", {icon: "ext"}));
+      return `<div class="body"><h1>Paste the 16 letters</h1>
+        <p class="lead">In Google, type <b>Forwardist</b> as the name and click Create. Copy the 16 letters it shows.</p>${pills}
+        <div class="form"><div class="field"><label for="f-pw">App password</label><input id="f-pw" type="password" autocomplete="off" spellcheck="false" placeholder="${haveKey ? "Saved. Leave empty to keep it" : "xxxx xxxx xxxx xxxx"}" value="${esc(form.password)}">
+          <p class="hint" id="pw-count">Saved only in this Mac's Keychain.</p></div></div>
+        ${noteHTML("email")}</div>` + foot(btn("Back", "gBack", {cls: "sec", icon: "back"}) + btn("Open Google again", "openGoogle", {cls: "link"}), btn("Continue", "gmailNext", {after: "arrow"}));
+    }
+    return `<div class="body"><h1>Where should messages go?</h1>
+      <p class="lead">Enter your assistant's email address. We'll send a short test there first.</p>
+      <div class="form">
+        <div class="field"><label for="f-dest">Your assistant's email address</label><input id="f-dest" type="email" placeholder="assistant@example.com" value="${esc(form.dest || st.dest || "")}"><p class="hint">The address your assistant reads.</p></div>
+        <div class="field"><label id="l-bf">Send the last 7 days too?</label>
+          <div class="seg-ctl" role="group" aria-labelledby="l-bf">
+            <button data-bf="0" aria-pressed="${form.backfill === "0"}" ${st.initialized ? "disabled" : ""}>No, only new messages</button>
+            <button data-bf="7" aria-pressed="${form.backfill === "7"}" ${st.initialized ? "disabled" : ""}>Yes, the last 7 days</button></div>
+          ${st.initialized ? '<p class="hint">Already set.</p>' : ""}</div>
+      </div>${noteHTML("email")}</div>` +
+      foot(btn("Back", "toGmail", {cls: "sec", icon: "back"}), btn("Send test email", "save", {icon: "send", busyLabel: "Sending…"}));
+  }
+  if (i === 4) {
+    return `<div class="body"><h1>Turn it on</h1>
+      <p class="lead">Last step.</p>
+      <dl class="sum"><div><dt>Read from</dt><dd>WhatsApp on this Mac</dd></div><div><dt>Sent from</dt><dd>${esc(st.account)}</dd></div><div><dt>Delivered to</dt><dd>${esc(st.dest)}</dd></div></dl>
+      <p class="what">Sends the text of new messages and captions, plus a note when a photo or file arrives. Media files and status updates stay on this Mac.</p>
+      <p class="consent">Turning on emails your new WhatsApp messages to <b>${esc(st.dest)}</b>. Emails already sent can't be unsent.</p>
+      ${noteHTML("on")}</div>` + foot(btn("Back", "prevStep", {cls: "sec", icon: "back"}), btn("Turn on", "enable", {icon: "power", busyLabel: "Turning on…"}));
+  }
+}
+
+function problem(st) {
+  const le = st.last_error; if (!le || !st.enabled) return null;
+  const kind = le.split("|")[0];
+  if (/stale-sync|import-hang|wacrawl/.test(kind)) return {seg: 1, kind: "warn", t: "Can't read WhatsApp right now", p: "This usually means the Mac was asleep or WhatsApp is signed out. If it keeps happening, check the reader still has Full Disk Access. Nothing is lost.", act: ["Open Settings", "again"]};
+  if (kind === "auth") return {seg: 2, kind: "bad", t: "Gmail stopped accepting the app password", p: "Messages are waiting in the queue. Create a new app password and enter it.", act: ["Update password", "editEmail"]};
+  if (kind === "smtp") return {seg: 2, kind: "warn", t: "Couldn't reach Gmail", p: "Probably the internet. Messages are waiting and will go out automatically.", act: null};
+  if (kind === "source-identity") return {seg: 1, kind: "bad", t: "WhatsApp on this Mac changed", p: "It looks like WhatsApp was signed in again. Forwarding paused to be safe.", act: ["It's me, continue", "ack"]};
+  return {seg: 1, kind: "warn", t: "Something needs a look", p: esc(le.split("|")[1] || kind), act: null};
+}
+
+function odoHTML(v) {
+  const digits = String(v).length, from = String(lastSent == null ? v : lastSent).padStart(digits, "0").slice(-digits);
+  const col = d => `<span class="col" data-d="${d}" style="transform:translateY(${-d * 40}px)">${[...Array(10)].map((_, k) => `<span>${k}</span>`).join("")}</span>`;
+  return `<span class="odo" data-to="${v}" aria-label="${v}">${[...from].map(c => col(+c)).join("")}</span>`;
+}
+
+function statusView() {
+  const st = S.status || {}, pr = problem(st), b = st.batches || {};
+  const pending = (b.pending || 0) + (b.sending || 0);
+  const state = !st.enabled ? `<span class="st pill paused"><i></i>Paused</span>` : pr ? `<span class="st pill ${pr.kind}"><i></i>${pr.kind === "bad" ? "Stopped" : "Delayed"}</span>` : `<span class="st pill ok"><i></i>Working</span>`;
+  const head = justDone ? "You're all set" : !st.enabled ? "Forwarding is paused" : pr ? pr.t : pending ? "New messages are on their way" : "Your assistant is up to date";
+  const sub = justDone ? "New WhatsApp messages will reach your assistant within about 15 minutes." : !st.enabled ? "New messages wait on this Mac until you resume." : pr ? pr.p : pending ? `${pending} waiting to send. ${pending === 1 ? "It goes" : "They go"} out on the next run, within about 15 minutes.` : `Last delivery ${ago(st.last_run_ok)} · WhatsApp checked ${ago(isoSec(st.archive_last_import))}`;
+  const ev = (st.recent || []).length ? `<ul class="events">${st.recent.map(e => `<li class="${e.state === "sent" ? "" : "pend"}"><span class="t">${clock(e.t)}</span><span class="d"></span><div><b>${e.state === "sent" ? "Delivered" : "Waiting to send"}</b><span> · ${e.n} message${e.n === 1 ? "" : "s"}</span></div></li>`).join("")}</ul>` : `<p class="empty">Nothing yet. Deliveries appear here as new messages come in.</p>`;
+  const sent = b.sent || 0;
+  const big = justDone ? `<svg class="bigcheck" viewBox="0 0 84 84" fill="none" aria-hidden="true"><circle cx="42" cy="42" r="38" stroke="#30d158" stroke-width="5" stroke-linecap="round" transform="rotate(-90 42 42)"/><path d="M26 43l11 11 22-24" stroke="#30d158" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>` : "";
+  return `<section class="card"><div class="body" style="padding-bottom:0">
+      ${big}<h1>${head}</h1><p class="stline">${state}<span>${sub}</span></p>
+      ${routeHTML(!st.enabled ? "paused" : justDone ? "arrived" : "", pr && pr.seg === 1 ? pr.kind : "", pr && pr.seg === 2 ? pr.kind : "")}
+      ${!st.enabled ? `<div style="margin:-8px 0 22px">${btn("Resume forwarding", "resume", {icon: "play"})}</div>` : pr && pr.act ? `<div style="margin:-8px 0 18px">${btn(pr.act[0], pr.act[1])}</div>` : ""}
+      <div class="tiles">
+        <div class="tile"><div><span class="n">${odoHTML(sent)}</span><span class="l">emails sent<br>so far</span></div></div>
+        <div class="tile"><div><span class="n" style="font-size:30px">${pending}</span><span class="l">${pending ? "waiting to send" : "nothing waiting"}</span></div></div>
+        <div class="tile"><div><span class="l" style="font-size:15px;color:var(--ink)"><b>WhatsApp checked</b><br>${ago(isoSec(st.archive_last_import))}</span></div></div>
+      </div>
+      ${noteHTML("status")}
+    </div></section>
+    <div class="grid2">
+      <section class="panel"><div class="pin"><h2>Recent deliveries</h2>${ev}</div></section>
+      <section class="panel"><div class="pin"><h2>Settings</h2>
+        <dl class="facts"><dt>From</dt><dd>${esc(st.account)}</dd><dt>To</dt><dd>${esc(st.dest)}</dd></dl>
+        <div class="acts">
+          ${st.enabled ? btn("Pause forwarding", "pause", {cls: "sec", icon: "pause"}) : ""}
+          ${btn("Send a test email", "test", {cls: "sec", icon: "send", busyLabel: "Sending…"})}
+          ${btn("Change email settings", "editEmail", {cls: "sec", icon: "edit"})}
+          ${btn("Advanced settings", "openAdvanced", {cls: "sec", icon: "sliders"})}
+        </div></div></section>
+    </div>
+    <div class="leave">${btn("Remove Forwardist from this Mac…", "remove", {cls: "link danger-link", icon: "trash"})}</div>`;
+}
+
+function advancedView() {
+  const a = (S.status || {}).advanced || {hide_codes: true, groups: true, keep_sent_days: 90};
+  const sw = (key, on) => `<button class="sw" role="switch" aria-checked="${on}" data-adv="${key}" aria-label="${key === "hide_codes" ? "Hide codes and card numbers" : "Include group chats"}" ${busy ? "disabled" : ""}></button>`;
+  const keep = [[90, "90 days"], [30, "30 days"], [7, "7 days"], [0, "Always"]];
+  const fv = S.filevault;
+  return `<section class="card"><div class="body">
+    <h1>Advanced settings</h1>
+    <p class="lead">You don't need to change anything here. Everything already works well as it is. These are for when you'd like a little more control.</p>
+    <ul class="adv">
+      <li><div class="row"><div><h3>Hide codes and card numbers</h3>
+        <p>Verification codes and card numbers in your messages are swapped for a short note before anything is sent, so they stay on this Mac.</p></div>${sw("hide_codes", a.hide_codes)}</div>
+        ${a.hide_codes ? "" : `<div class="soft">${ico("info")}<span>Your assistant will now see codes and card numbers as they are. That's okay if you're comfortable with where the emails go. You can switch this back on any time.</span></div>`}</li>
+      <li><div class="row"><div><h3>Include group chats</h3>
+        <p>Forward messages from your groups, not only your one-on-one chats.</p></div>${sw("groups", a.groups)}</div>
+        ${a.groups ? "" : `<div class="soft">${ico("info")}<span>Only one-on-one chats are forwarded now. Group messages that arrive while this is off won't be sent later, even if you switch it back on.</span></div>`}</li>
+      <li><h3>Keep a copy of sent messages</h3>
+        <p>Forwardist keeps the text of what it sends, so nothing is ever sent twice. It can tidy up older text for you.</p>
+        <div class="seg-ctl" role="group" aria-label="Keep a copy of sent messages">${keep.map(([d, l]) => `<button data-keep="${d}" aria-pressed="${a.keep_sent_days === d}" ${busy ? "disabled" : ""}>${l}</button>`).join("")}</div>
+        ${a.keep_sent_days ? `<div class="soft">${ico("info")}<span>Text older than ${a.keep_sent_days} days is cleared from this Mac. Your assistant still has its emails, and WhatsApp itself isn't touched.</span></div>` : ""}</li>
+      ${fv ? `<li><div class="fv"><span class="badge ${fv === "on" ? "ok" : "wait"}">${ico(fv === "on" ? "shield" : "info")}</span><div>
+        <h3>${fv === "on" ? "Your Mac's disk is protected" : "A tip to protect your Mac"}</h3>
+        <p>${fv === "on" ? "FileVault is on, so your messages and everything this app keeps are encrypted if your Mac is ever lost." : "Turning on FileVault encrypts your Mac's disk, so your messages stay private even if the Mac is lost or stolen. It takes a minute to switch on and then works quietly in the background."}</p>
+        ${fv === "on" ? "" : `<div style="margin-top:12px">${btn("Open FileVault settings", "openFileVault", {cls: "sec", icon: "ext"})}</div>`}</div></div></li>` : ""}
+      <li><div class="fv"><span class="badge wait">${ico("info")}</span><div><h3>When your Mac is asleep</h3>
+        <p>Messages are picked up while your Mac is awake. If it's asleep, they simply wait and go out as soon as it wakes. Nothing gets lost.</p></div></div></li>
+    </ul>${noteHTML("adv")}</div>` + foot(btn("Back", "closeAdvanced", {cls: "sec", icon: "back"}), "") + `</section>`;
+}
+
+function removedView() {
+  return `<section class="card"><div class="body">
+    <h1>Removed</h1><p class="lead">Forwarding has stopped and its data is deleted from this Mac. A few last things, if you like:</p>
+    <ol class="do"><li><span>In <b>Full Disk Access</b>, select <b>wacrawl</b> and click −. ${btn("Open it", "fda", {cls: "link"})}</span></li>
+    <li><span>Delete the app password in your <a href="#" data-url="https://myaccount.google.com/apppasswords">Google account</a>.</span></li>
+    <li><span>Drag Forwardist from Applications to the Trash.</span></li></ol></div></section>`;
+}
+
+/* ---------- actions ---------- */
+async function job(path, body, key, waitHtml, onOk) {
+  const r = await api(path, body);
+  if (r.ok === false) { note[key] = {kind: "err", html: human(r.msg)}; busy = null; render(); return false; }
+  if (!r.started) { note[key] = {kind: "err", html: human("busy")}; busy = null; render(); return false; }
+  if (waitHtml) note[key] = {kind: "wait", html: waitHtml};
+  render();
+  const t0 = Date.now();
+  for (;;) {
+    await new Promise(res => setTimeout(res, 1200));
+    const el = $("[data-elapsed]"), sec = Math.round((Date.now() - t0) / 1000);
+    if (el) el.textContent = "Working… " + Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+    const j = await api("/api/job");
+    if (!j.running) {
+      busy = null;
+      if (j.ok) { delete note[key]; if (onOk) onOk(j); } else note[key] = {kind: "err", html: human(j.msg)};
+      break;
+    }
+  }
+  if (removed) render(); else await refresh();   // after removal, don't poll (it would recreate an empty ledger)
+  return true;
+}
+function readForm() {
+  const v = id => { const el = $(id); return el ? el.value.trim() : ""; };
+  if ($("#f-acct")) form.account = v("#f-acct");
+  if ($("#f-pw")) form.password = $("#f-pw").value;
+  if ($("#f-dest")) form.dest = v("#f-dest");
+}
+const EMAIL = /^[^@\s"]+@[^@\s"]+\.[^@\s"]+$/;
+const ACT = {
+  start() { started = true; render(); },
+  next() { view = null; note = {}; render(); },
+  async recheck() { busy = "recheck"; render(); await refresh(); busy = null; render(); },
+  getWhatsApp() { api("/api/open-url", {url: "https://www.whatsapp.com/download"}); },
+  install() { busy = "install"; view = 1; job("/api/install-wacrawl", {}, "reader", "Downloading and checking the reader…", () => { note.reader = {kind: "ok", html: "<b>Added and verified.</b>"}; setTimeout(() => { if (view === 1 && !busy && S && flags()[1]) { view = null; note = {}; render(); } }, 1600); }); },
+  fda() { api("/api/open-fda", {what: "settings"}); openedSettings = true; fdaStage = Math.max(fdaStage, 1); delete note.access; render(); },
+  reveal() { api("/api/open-fda", {what: "reader"}); fdaStage = 2; delete note.access; render(); },
+  import() { busy = "import"; view = 2; job("/api/import", {}, "access", "<b>Reading WhatsApp for the first time.</b> This can take a few minutes. Keep this window open.", () => { note.access = {kind: "ok", html: "<b>Access works.</b> WhatsApp on this Mac can be read."}; setTimeout(() => { if (view === 2 && !busy && S && flags()[2]) { view = null; note = {}; render(); } }, 1800); }); },
+  prevStep() { readForm(); const first = flags().indexOf(false); const cur = view != null ? view : (first === -1 ? 4 : first); view = Math.max(0, cur - 1); if (view === 3) emailPart = "dest"; note = {}; render(); },
+  gmailAddr() {
+    readForm();
+    if (!EMAIL.test(form.account)) { note.email = {kind: "err", html: "That Gmail address doesn't look right."}; render(); return; }
+    delete note.email; gStage = 1; render();
+  },
+  openGoogle() { api("/api/open-url", {url: "https://myaccount.google.com/apppasswords"}); delete note.email; gStage = 2; render(); },
+  havePw() { delete note.email; gStage = 2; render(); },
+  gBack() { readForm(); delete note.email; gStage = 1; render(); },
+  gChange() { delete note.email; gStage = 0; render(); },
+  gmailNext() {
+    readForm();
+    const st = S.status || {};
+    if (!form.account) form.account = st.account || "";
+    const pw = form.password.replace(/\s+/g, "");
+    if (!EMAIL.test(form.account)) { note.email = {kind: "err", html: "That Gmail address doesn't look right."}; gStage = 0; render(); return; }
+    const keep = st.keychain && st.account && st.account.toLowerCase() === form.account.toLowerCase();
+    if (!pw && !keep) { note.email = {kind: "err", html: human("app password missing")}; render(); return; }
+    if (pw && !/^[a-zA-Z]{16}$/.test(pw)) { note.email = {kind: "err", html: human("16 letters")}; render(); return; }
+    delete note.email; emailPart = "dest"; render();
+  },
+  toGmail() { readForm(); delete note.email; emailPart = "gmail"; gStage = 2; render(); },
+  save() {
+    readForm();
+    if (!EMAIL.test(form.dest)) { note.email = {kind: "err", html: "That email address doesn't look right."}; render(); return; }
+    if (form.dest.toLowerCase() === form.account.toLowerCase()) { note.email = {kind: "err", html: human("same-email")}; render(); return; }
+    busy = "save"; delete note.emailEdit;
+    job("/api/save", {account: form.account, dest: form.dest, password: form.password, backfill: form.backfill}, "email", null, () => { form.password = ""; emailPart = "gmail"; gStage = 0; if (editing) { editing = false; view = null; api("/api/confirm-test"); note.status = {kind: "ok", html: `Saved. A test email was sent to <b>${esc(form.dest)}</b>.`}; } else view = 3; }).then(() => { if (note.email && /password|Google/.test(note.email.html)) { emailPart = "gmail"; gStage = 2; render(); } });
+  },
+  resend() { busy = "resend"; job("/api/test", {}, "email", null, () => { note.email = {kind: "ok", html: "Sent again. Give it a minute."}; }); },
+  notArrived() { note.missing = true; render(); },
+  async confirm() { await api("/api/confirm-test"); view = null; await refresh(); },
+  async skipCheck() { await api("/api/confirm-test", {skipped: true}); view = null; await refresh(); },
+  editEmail() { const st = S.status || {}; if (installed()) editing = true; note.emailEdit = true; emailPart = "gmail"; gStage = st.account ? 1 : 0; form.account = st.account || form.account; view = 3; render(); },
+  backTest() { delete note.emailEdit; render(); },
+  cancelEdit() { editing = false; delete note.emailEdit; delete note.email; view = null; render(); },
+  enable() { busy = "enable"; job("/api/enable", {ack: true}, "on", null, () => { view = null; justDone = true; }); },
+  pause() { busy = "pause"; job("/api/pause", {}, "status", null); },
+  resume() { busy = "resume"; job("/api/resume", {}, "status", null); },
+  test() { busy = "test"; job("/api/test", {}, "status", null, () => { note.status = {kind: "ok", html: `Test email sent to <b>${esc(S.status.dest)}</b>.`}; }); },
+  ack() { busy = "ack"; job("/api/ack-source", {}, "status", null); },
+  remove() { $("#dlg-remove").showModal(); },
+  openAdvanced() { advanced = true; delete note.adv; render(); window.scrollTo(0, 0); },
+  closeAdvanced() { advanced = false; render(); },
+  openFileVault() { api("/api/open-filevault"); },
+};
+function wire() {
+  document.querySelectorAll("[data-act]").forEach(el => el.onclick = e => { e.preventDefault(); if (justDone && el.dataset.act !== "remove") justDone = false; const f = ACT[el.dataset.act]; if (f) f(); });
+  document.querySelectorAll("[data-goto]").forEach(el => el.onclick = () => { readForm(); view = +el.dataset.goto; render(); });
+  document.querySelectorAll("[data-adv]").forEach(el => el.onclick = () => {
+    const v = el.getAttribute("aria-checked") !== "true"; busy = "adv";
+    job("/api/advanced", {[el.dataset.adv]: v}, "adv", null);
+  });
+  document.querySelectorAll("[data-keep]").forEach(el => el.onclick = () => {
+    busy = "adv"; job("/api/advanced", {keep_sent_days: +el.dataset.keep}, "adv", null);
+  });
+  document.querySelectorAll("[data-bf]").forEach(el => el.onclick = () => { readForm(); form.backfill = el.dataset.bf; render(); });
+  document.querySelectorAll("[data-url]").forEach(el => el.onclick = e => { e.preventDefault(); api("/api/open-url", {url: el.dataset.url}); });
+  const pw = $("#f-pw"), cnt = $("#pw-count");
+  if (pw && cnt) { const upd = () => { const n = pw.value.replace(/\s+/g, "").length; cnt.className = "hint" + (n === 16 ? " good" : ""); cnt.textContent = n === 0 ? "Saved only in this Mac's Keychain." : n === 16 ? "16 of 16 letters. Looks right." : `${n} of 16 letters`; }; pw.oninput = upd; upd(); }
+  const enter = {"f-acct": "gmailAddr", "f-pw": "gmailNext", "f-dest": "save"};
+  document.querySelectorAll("#main input[type=email], #main input[type=password]").forEach(el => el.onkeydown = e => { if (e.key === "Enter" && enter[el.id]) ACT[enter[el.id]](); });
+}
+$("#dlg-remove").addEventListener("click", e => { if (e.target.matches("[data-close]") || e.target === e.currentTarget) e.currentTarget.close(); });
+$("#b-remove-yes").onclick = async () => {
+  $("#dlg-remove").close(); busy = "remove";
+  await job("/api/uninstall", {confirm: "REMOVE"}, "status", null, () => { removed = true; });
+};
+
+/* ---------- motion layer: decoration only, never needed to use the app ---------- */
+const FX = (() => {
+  const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), P = (t, a, b) => cl((t - a) / (b - a)), L = (a, b, x) => a + (b - a) * x;
+  const eo = x => 1 - Math.pow(1 - x, 4), eio = x => x < .5 ? 8 * x ** 4 : 1 - Math.pow(-2 * x + 2, 4) / 2, ex = x => x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+  let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const bg = $("#bg"), bx = bg.getContext("2d"), fc = $("#fxc"), fx = fc.getContext("2d");
+  let VW = 0, VH = 0, DPR = 1;
+  function size() {
+    VW = innerWidth; VH = innerHeight; DPR = Math.min(devicePixelRatio || 1, 2);
+    bg.width = Math.round(VW / 2); bg.height = Math.round(VH / 2);
+    fc.width = VW * DPR; fc.height = VH * DPR; fx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    routes.forEach(layout);
+  }
+  function glow(c, x, y, r, rgb, a) { if (r <= 0 || a <= 0) return; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+
+  /* night sky with slow light */
+  const blobs = [{c: "10,132,255", x: .2, y: .22, r: .62, a: .34, s: .13}, {c: "90,200,255", x: .84, y: .72, r: .55, a: .22, s: .11}, {c: "160,178,205", x: .6, y: .08, r: .5, a: .14, s: .07}, {c: "48,209,88", x: .1, y: .95, r: .48, a: .12, s: .09}];
+  const stars = [...Array(90)].map(() => ({x: R(), y: R(), z: R(), s: R()}));
+  function drawBg(t) {
+    const w = bg.width, h = bg.height, m = Math.max(w, h);
+    bx.fillStyle = "#04070d"; bx.fillRect(0, 0, w, h);
+    bx.globalCompositeOperation = "lighter";
+    for (const b of blobs) glow(bx, (b.x + Math.sin(t * b.s + b.r * 9) * .07) * w, (b.y + Math.cos(t * b.s * 1.3 + b.r * 7) * .07) * h, b.r * m, b.c, b.a);
+    for (const s of stars) { bx.fillStyle = `rgba(190,215,255,${(.15 + s.z * .4) * (.5 + .5 * Math.sin(t * 1.6 + s.s * 30))})`; bx.fillRect(s.x * w, s.y * h, 1 + s.z, 1 + s.z); }
+    bx.globalCompositeOperation = "source-over";
+  }
+
+  /* routes: messages travel WhatsApp -> Gmail -> assistant */
+  let routes = [];
+  function layout(r) {
+    const rect = r.el.getBoundingClientRect(); if (!rect.width) return;
+    r.w = rect.width; r.h = rect.height; r.cv.width = r.w * DPR; r.cv.height = r.h * DPR; r.c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const pts = [...r.el.querySelectorAll(".node .ic")].map(n => { const b = n.getBoundingClientRect(), nb = n.parentElement.getBoundingClientRect(); return {x: b.left - rect.left + b.width / 2, y: b.top - rect.top + b.height / 2, r: b.width / 2, top: b.top - rect.top, bot: nb.bottom - rect.top}; });
+    r.segs = [0, 1].map(i => {
+      const p = pts[i], q = pts[i + 1], hz = Math.abs(q.x - p.x) > Math.abs(q.y - p.y), sg = i ? 1 : -1;
+      const a = hz ? {x: p.x + p.r + 10, y: p.y} : {x: p.x, y: p.bot + 8}, d = hz ? {x: q.x - q.r - 10, y: q.y} : {x: q.x, y: q.top - 8};
+      const b = hz ? {x: L(a.x, d.x, .35), y: a.y + 30 * sg} : {x: a.x + 26 * sg, y: L(a.y, d.y, .35)}, c = hz ? {x: L(a.x, d.x, .65), y: a.y - 30 * sg} : {x: a.x - 26 * sg, y: L(a.y, d.y, .65)};
+      return {a, b, c, d};
+    });
+    r.end = pts[2]; r.start = pts[0];
+  }
+  const cub = (s, u) => { const v = 1 - u; return {x: v * v * v * s.a.x + 3 * v * v * u * s.b.x + 3 * v * u * u * s.c.x + u * u * u * s.d.x, y: v * v * v * s.a.y + 3 * v * v * u * s.b.y + 3 * v * u * u * s.c.y + u * u * u * s.d.y}; };
+  function drawRoute(r, t) {
+    const c = r.c; if (!r.segs) return;
+    c.clearRect(0, 0, r.w, r.h);
+    const rt = t - r.t0, paused = r.el.classList.contains("paused"), state = [r.el.dataset.s1, r.el.dataset.s2];
+    c.strokeStyle = "rgba(120,160,210,.06)"; c.lineWidth = 1;
+    const off = (rt * 16) % 28; for (let x = -off; x < r.w; x += 28) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, r.h); c.stroke(); }
+    for (let y = 14; y < r.h; y += 28) { c.beginPath(); c.moveTo(0, y); c.lineTo(r.w, y); c.stroke(); }
+    r.segs.forEach((s, i) => {
+      const bad = state[i];
+      c.save(); c.beginPath(); c.moveTo(s.a.x, s.a.y); c.bezierCurveTo(s.b.x, s.b.y, s.c.x, s.c.y, s.d.x, s.d.y);
+      if (bad) { c.setLineDash([7, 8]); c.lineDashOffset = -rt * 20; c.strokeStyle = bad === "bad" ? "rgba(255,110,96,.85)" : "rgba(255,180,80,.85)"; c.lineWidth = 2.4; c.stroke(); }
+      else { const g = c.createLinearGradient(s.a.x, s.a.y, s.d.x, s.d.y); g.addColorStop(0, paused ? "rgba(150,165,185,.35)" : i ? "rgba(90,176,255,.7)" : "rgba(48,209,88,.7)"); g.addColorStop(1, paused ? "rgba(150,165,185,.35)" : i ? "rgba(10,132,255,.7)" : "rgba(90,176,255,.7)"); c.strokeStyle = g; c.lineWidth = 2; c.stroke();
+        if (!paused) { c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgba(90,176,255,.1)"; c.lineWidth = 10; c.stroke(); } }
+      c.restore();
+      if (bad) { const m = cub(s, .5), k = (rt % 1.4) / 1.4; c.fillStyle = bad === "bad" ? "#ff6e60" : "#ffb450"; c.beginPath(); c.arc(m.x, m.y, 7, 0, 7); c.fill(); c.strokeStyle = c.fillStyle; c.globalAlpha = 1 - k; c.lineWidth = 2; c.beginPath(); c.arc(m.x, m.y, 7 + 16 * eo(k), 0, 7); c.stroke(); c.globalAlpha = 1; }
+    });
+    if (paused || RM) return;
+    c.globalCompositeOperation = "lighter";
+    r.flow.forEach(f => { const s = r.segs[f.seg]; if (state[f.seg]) return; const u = (f.o + rt * f.s) % 1, p = cub(s, u), a = Math.sin(u * Math.PI); c.fillStyle = `rgba(${f.seg ? "140,200,255" : "140,240,170"},${.55 * a})`; c.beginPath(); c.arc(p.x, p.y + f.j * a, f.r, 0, 7); c.fill(); });
+    const per = 2.6, n = Math.floor(rt / per), ph = rt - n * per;
+    const blocked = state[0] ? 0 : state[1] ? 1 : 2;
+    const legs = [[.15, 1.25], [1.25, 2.35]];
+    legs.forEach(([a, b], i) => {
+      if (i >= blocked) return; const u = P(ph, a, b); if (u <= 0 || u >= 1) return;
+      const s = r.segs[i], e = eio(u);
+      for (let k = 1; k < 22; k++) { const q = cub(s, cl(e - k * .014)); c.fillStyle = `rgba(150,205,255,${(1 - k / 22) * .55})`; c.beginPath(); c.arc(q.x, q.y, L(5.5, .6, k / 22), 0, 7); c.fill(); }
+      const p = cub(s, e); glow(c, p.x, p.y, 42, "120,190,255", .6);
+      c.globalCompositeOperation = "source-over";
+      c.save(); c.translate(p.x, p.y); c.fillStyle = "#eef6ff"; rr(c, -15, -10.5, 30, 21, 5); c.fill();
+      c.strokeStyle = "#0a84ff"; c.lineWidth = 1.7; rr(c, -9.5, -6, 19, 12, 2.5); c.stroke(); c.beginPath(); c.moveTo(-8.5, -4.5); c.lineTo(0, 1.8); c.lineTo(8.5, -4.5); c.stroke(); c.restore();
+      c.globalCompositeOperation = "lighter";
+    });
+    if (blocked === 2) { const k = P(ph, 2.35, 2.6) > 0 ? P(ph, 2.35, 3.2) : P(ph + per, 2.35, 3.2); if (k > 0 && k < 1) { glow(c, r.end.x, r.end.y, L(40, 120, k), "90,176,255", .6 * (1 - k)); c.strokeStyle = `rgba(90,176,255,${1 - k})`; c.lineWidth = 2; c.beginPath(); c.arc(r.end.x, r.end.y, L(r.end.r + 4, r.end.r + 48, eo(k)), 0, 7); c.stroke(); } }
+    const lk = 1 - Math.abs(ph - .15) / .4; if (lk > 0) glow(c, r.start.x, r.start.y, 80, "48,209,88", .45 * lk);
+    if (r.el.classList.contains("arrived")) { const k = P(rt, .4, 2.4); if (k < 1) { glow(c, r.end.x, r.end.y, L(60, 260, k), "48,209,88", .55 * (1 - k)); for (let j = 0; j < 3; j++) { const q = P(k, j * .12, 1); if (q <= 0) continue; c.strokeStyle = `rgba(48,209,88,${1 - q})`; c.lineWidth = 2.5; c.beginPath(); c.arc(r.end.x, r.end.y, L(r.end.r, r.end.r + 140, eo(q)), 0, 7); c.stroke(); } } }
+    c.globalCompositeOperation = "source-over";
+    const nodes = r.el.querySelectorAll(".node .ic");
+    if (nodes[2]) nodes[2].style.transform = blocked === 2 && ph > 2.3 && ph < 2.6 ? "scale(1.08)" : "";
+  }
+  function scan() {
+    routes = [...document.querySelectorAll(".route")].map(el => {
+      const old = routes.find(o => o.el.dataset.s1 === el.dataset.s1 && o.el.className === el.className);
+      const cv = el.querySelector("canvas");
+      return {el, cv, c: cv.getContext("2d"), t0: old ? old.t0 : now(), flow: [...Array(30)].map((_, i) => ({seg: i % 2, o: R(), s: L(.16, .3, R()), j: L(-5, 5, R()), r: L(.8, 1.9, R())}))};
+    });
+    routes.forEach(layout);
+  }
+
+  /* particles: sparks and envelope confetti on the overlay */
+  let parts = [], sparks = [], trace = null;
+  function burst(x, y, n = 80) {
+    if (RM) return;
+    for (let i = 0; i < n; i++) parts.push({x, y, a: R() * Math.PI * 2, v: L(240, 720, R()), s: L(6, 14, R()), rot: R() * 6, vr: L(-9, 9, R()), env: i % 3 === 0, c: ["48,209,88", "42,139,255", "90,176,255", "255,255,255"][i % 4], t0: now()});
+  }
+  function spark(fromEl, toEl, delay) {
+    if (RM) return; sparks.push({fromEl, toEl, t0: now() + delay});
+  }
+  const ctr = el => { const b = el.getBoundingClientRect(); return {x: b.left + b.width / 2, y: b.top + b.height / 2}; };
+  function drawOverlay(t) {
+    fx.clearRect(0, 0, VW, VH);
+    if (trace) {
+      const k = P(t, trace.t0, trace.t0 + .85), f = 1 - P(t, trace.t0 + .7, trace.t0 + 1.4); const b = trace.el.getBoundingClientRect(), per = 2 * (b.width + b.height);
+      if (f <= 0) trace = null; else { fx.save(); fx.globalCompositeOperation = "lighter"; fx.setLineDash([per * eio(k), per]); fx.strokeStyle = `rgba(150,205,255,${f})`; fx.lineWidth = 2.5; fx.shadowColor = "#5ab0ff"; fx.shadowBlur = 24; rr(fx, b.left, b.top, b.width, b.height, 30); fx.stroke(); fx.restore(); }
+    }
+    sparks = sparks.filter(s => {
+      const u = P(t, s.t0, s.t0 + .6); if (u >= 1) return false; if (u <= 0 || !s.fromEl.isConnected || !s.toEl.isConnected) return u <= 0;
+      const a = ctr(s.fromEl), b = ctr(s.toEl), m = {x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - 120};
+      const q = (uu) => { const v = 1 - uu; return {x: v * v * a.x + 2 * v * uu * m.x + uu * uu * b.x, y: v * v * a.y + 2 * v * uu * m.y + uu * uu * b.y}; };
+      fx.save(); fx.globalCompositeOperation = "lighter";
+      for (let k = 0; k < 16; k++) { const uu = eio(u) - k * .022; if (uu < 0) break; const p = q(uu); fx.fillStyle = `rgba(${k < 2 ? "255,255,255" : "120,230,160"},${(1 - k / 16) * .95})`; fx.beginPath(); fx.arc(p.x, p.y, L(5, 1, k / 16), 0, 7); fx.fill(); }
+      const p = q(eio(u)); glow(fx, p.x, p.y, 34, "48,209,88", .6); fx.restore();
+      return true;
+    });
+    parts = parts.filter(p => {
+      const cb = t - p.t0; if (cb > 1.1) return false;
+      const x = p.x + Math.cos(p.a) * p.v * cb * (1 - .35 * cb), y = p.y + Math.sin(p.a) * p.v * cb * (1 - .35 * cb) + 320 * cb * cb, al = 1 - P(cb, .5, 1.1);
+      fx.save(); fx.translate(x, y); fx.rotate(p.rot + p.vr * cb);
+      if (p.env) { fx.fillStyle = `rgba(255,255,255,${al})`; rr(fx, -p.s, -p.s * .7, p.s * 2, p.s * 1.4, 2); fx.fill(); fx.strokeStyle = `rgba(10,132,255,${al})`; fx.lineWidth = 1.3; fx.beginPath(); fx.moveTo(-p.s * .8, -p.s * .5); fx.lineTo(0, p.s * .15); fx.lineTo(p.s * .8, -p.s * .5); fx.stroke(); }
+      else { fx.fillStyle = `rgba(${p.c},${al})`; fx.fillRect(-p.s * .5, -p.s * .18, p.s, p.s * .36); }
+      fx.restore(); return true;
+    });
+  }
+
+  /* odometers roll from the last number shown */
+  function rollOdo() {
+    document.querySelectorAll(".odo").forEach(o => { const to = o.dataset.to; requestAnimationFrame(() => requestAnimationFrame(() => o.querySelectorAll(".col").forEach((c, i) => c.style.transform = `translateY(${-(+to[i]) * 40}px)`))); });
+  }
+
+  /* first open: a swirl of messages that ends in the inbox */
+  let intro = null;
+  const MSGS = [["Noa", "Running 10 min late"], ["Studio", "Invoice attached"], ["Mom", "Call me when you can"], ["Dan", "Can we move to 4pm?"], ["Client", "Approved, go ahead"], ["Yoni", "Photo"], ["Team", "Standup moved to 10"], ["Maya", "Sent the contract"], ["Eli", "See you tomorrow"], ["Lior", "Voice message 0:24"], ["Courier", "Package at the door"], ["Gal", "Thanks!"], ["Office", "Keys are at reception"], ["Ronit", "Lunch at 1?"], ["Avi", "Check your email"], ["Tamar", "Love it"], ["Family", "Dinner Friday?"], ["Shir", "On it"], ["Nir", "Sending now"], ["Roni", "Got it, thanks"]];
+  function playIntro() {
+    const el = document.createElement("div"); el.id = "intro"; el.setAttribute("aria-hidden", "true");
+    el.innerHTML = `<div class="flash"></div><div class="ttl"><div class="word">${[..."Forwardist"].map(c => `<span>${c}</span>`).join("")}</div><div class="sub">New WhatsApp messages on this Mac, <b>straight to your assistant's inbox.</b></div></div>`;
+    const bubs = MSGS.map((m, i) => { const me = i % 5 === 3, d = document.createElement("div"); d.className = "bub" + (me ? " me" : ""); d.innerHTML = (me ? "" : `<small>${esc(m[0])}</small>`) + esc(m[1]); el.appendChild(d);
+      return {d, a0: R() * Math.PI * 2, r0: L(.42, .72, R()), z: L(.55, 1.3, R()), t0: .1 + i * .065 + R() * .12, dur: L(1.3, 1.7, R()), spin: L(1.6, 2.6, R())}; });
+    document.body.appendChild(el);
+    const skip = document.createElement("button"); skip.id = "skip"; skip.textContent = "Skip intro"; document.body.appendChild(skip);
+    intro = {el, bubs, t0: now(), letters: [...el.querySelectorAll(".word span")], sub: el.querySelector(".sub"), ttl: el.querySelector(".ttl"), flash: el.querySelector(".flash"), skip};
+    const end = () => endIntro(); skip.onclick = end; addEventListener("keydown", end, {once: true});
+  }
+  function endIntro() { if (!intro) return; intro.el.remove(); intro.skip.remove(); intro = null; enterWin(); }
+  function drawIntro(t) {
+    const it = intro, rt = t - it.t0, C = {x: VW / 2, y: VH / 2}, M = Math.max(VW, VH);
+    let inCore = 0;
+    fx.save(); fx.globalCompositeOperation = "lighter";
+    it.bubs.forEach(b => {
+      const u = P(rt, b.t0, b.t0 + b.dur), e = u ** 3 * .55 + eio(u) * .45, r = b.r0 * M * (1 - e), a = b.a0 + b.spin * e;
+      const x = C.x + Math.cos(a) * r * 1.1, y = C.y + Math.sin(a) * r * .55;
+      if (u >= 1) { inCore++; b.d.style.opacity = 0; return; }
+      if (rt < b.t0) return;
+      b.d.style.opacity = Math.min(P(rt, b.t0, b.t0 + .3), 1 - P(u, .9, 1));
+      b.d.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) rotate(${Math.sin(a) * 8 * (1 - e)}deg) scale(${b.z * L(1, .05, P(u, .6, 1))})`;
+      b.d.style.filter = `blur(${(Math.abs(1 - b.z) * 6 + P(u, .7, 1) * 5).toFixed(1)}px)`; b.d.style.zIndex = Math.round(b.z * 10);
+      if (u > .55) for (let k = 1; k < 12; k++) { const uu = P(rt - k * .02, b.t0, b.t0 + b.dur), ee = uu ** 3 * .55 + eio(uu) * .45, rr2 = b.r0 * M * (1 - ee), aa = b.a0 + b.spin * ee; fx.fillStyle = `rgba(120,195,255,${(1 - k / 12) * .5 * P(u, .55, .8)})`; fx.beginPath(); fx.arc(C.x + Math.cos(aa) * rr2 * 1.1, C.y + Math.sin(aa) * rr2 * .55, L(5, 1, k / 12), 0, 7); fx.fill(); }
+    });
+    const core = inCore / it.bubs.length, fade = 1 - P(rt, 2.4, 3.2);
+    if (core > 0) { glow(fx, C.x, C.y, L(60, 340, core) * (1 + .06 * Math.sin(rt * 30)), "120,195,255", .85 * fade); glow(fx, C.x, C.y, L(20, 90, core), "255,255,255", .95 * fade); }
+    fx.restore();
+    it.flash.style.opacity = Math.min(eo(P(rt, 2.15, 2.4)), 1 - eo(P(rt, 2.4, 3.3)));
+    const sweep = L(-2, 12, P(rt, 2.8, 4.1)), out = P(rt, 3.9, 4.6);
+    it.letters.forEach((s, i) => {
+      const u = P(rt, 2.3 + i * .05, 3.3 + i * .05), e = ex(u), gl = Math.max(0, 1 - Math.abs(i - sweep) / 1.6);
+      s.style.opacity = e; s.style.transform = `translateY(${L(90, 0, e)}px) scale(${L(1.4, 1, e)})`; s.style.filter = `blur(${L(22, 0, e).toFixed(1)}px)`;
+      s.style.fontStretch = L(125, 92, 1 - (1 - u) ** 3).toFixed(1) + "%";
+      s.style.color = `rgb(${L(196, 255, gl) | 0},${L(210, 255, gl) | 0},${L(228, 255, gl) | 0})`; s.style.textShadow = `0 0 ${L(30, 60, gl) | 0}px rgba(90,176,255,${(.25 + .6 * gl).toFixed(2)})`;
+    });
+    const su = eo(P(rt, 2.9, 3.5)); it.sub.style.opacity = su; it.sub.style.transform = `translateY(${16 * (1 - su)}px)`;
+    it.ttl.style.opacity = 1 - out; it.ttl.style.transform = `translateY(calc(-58% - ${160 * eio(out)}px)) scale(${L(1, .7, eio(out))})`; it.ttl.style.filter = out > 0 ? `blur(${12 * out}px)` : "";
+    if (rt > 4.1 && !it.entered) { it.entered = true; enterWin(); }
+    if (rt > 4.7) { it.el.remove(); it.skip.remove(); intro = null; }
+  }
+  function enterWin() {
+    const w = $("#win"); if (!w.classList.contains("hold")) return;
+    w.classList.remove("hold"); if (RM) return;
+    w.classList.add("enter"); trace = {el: w, t0: now()};
+    w.addEventListener("animationend", () => w.classList.remove("enter"), {once: true});
+  }
+
+  const now = () => performance.now() / 1000;
+  let last = 0;
+  function frame(ms) {
+    const t = ms / 1000;
+    if (!document.hidden) {
+      if (t - last > 1 / 30) { drawBg(t); last = t; }
+      routes.forEach(r => drawRoute(r, t));
+      if (intro || trace || parts.length || sparks.length) drawOverlay(t); else if (fx._dirty !== false) { fx.clearRect(0, 0, VW, VH); fx._dirty = false; }
+      if (intro) { fx._dirty = true; drawIntro(t); }
+      if (trace || parts.length || sparks.length) fx._dirty = true;
+    }
+    if (!RM) requestAnimationFrame(frame);
+  }
+  addEventListener("resize", size);
+  size();
+  let booted = false;
+  return {
+    after(key) {
+      scan(); rollOdo();
+      if (!booted) {
+        booted = true;
+        if (key === "welcome" && !RM) playIntro(); else enterWin();
+        if (RM) { drawBg(0); routes.forEach(r => drawRoute(r, 0)); } else requestAnimationFrame(frame);
+      } else if (RM) routes.forEach(r => drawRoute(r, 0));
+      if (key === "step0" && !lastSent && $(".checks.pop")) document.querySelectorAll(".checks .badge.ok").forEach((b, i) => spark(b, document.querySelector(".cp .dot"), .45 + i * .45));
+      if (key === "status-done" && !celebrated) { celebrated = true; const h = $("#main h1"); if (h) { const b = h.getBoundingClientRect(); setTimeout(() => burst(b.left + 60, b.top - 30, 90), 700); } }
+      const o = $(".odo"); if (o) lastSent = +o.getAttribute("aria-label");
+    },
+  };
+})();
+
+async function refresh() { S = await api("/api/state"); render(); }
+let lastAuto = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || busy || !S || removed) return;
+  const d = flags();
+  if (started && !d[0]) { ACT.recheck(); return; }                 // back from installing WhatsApp
+  if (fdaStage === 2 && d[1] && !d[2] && Date.now() - lastAuto > 20000) { lastAuto = Date.now(); ACT.import(); }   // back from Settings
+});
+setInterval(() => api("/api/ping").catch(() => {}), 20000);
+setInterval(() => { if (!busy && S && installed() && !editing) refresh().catch(() => {}); }, 30000);
+refresh();
+</script>
+</body>
+</html>

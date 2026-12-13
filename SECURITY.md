@@ -1,0 +1,18 @@
+# Security
+
+Please report security problems privately, through GitHub's
+[private vulnerability reporting](https://github.com/geffen-studio/forwardist/security/advisories/new)
+for this repository. Don't open a public issue for them.
+
+You'll get an answer within a week. We fix confirmed problems before they are made public, and credit you if you'd like.
+
+## Supported versions
+
+Only the latest release gets security fixes.
+
+## What to expect from a release
+
+- Built on GitHub-hosted runners from a tagged commit, with a build attestation.
+- The bundled Python comes from python-build-standalone, pinned by SHA-256.
+- The reader (wacrawl) is downloaded at setup, pinned by version and SHA-256, and checked against its developer signature.
+- `install.sh` pins the SHA-256 of the release it installs.

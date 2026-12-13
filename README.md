@@ -1,0 +1,77 @@
+<p align="center"><img src="docs/media/hero.gif" alt="Forwardist: WhatsApp messages swirl into an inbox, then the setup window opens" width="760"></p>
+
+<h1 align="center">Forwardist</h1>
+<p align="center"><b>New WhatsApp messages on your Mac, emailed to your assistant.</b><br>Runs on your Mac only. No account, no server, no subscription.</p>
+<p align="center"><a href="docs/media/launch-film.mp4">▶ Watch the 30-second film</a></p>
+
+<p align="center">
+  <a href="https://github.com/geffen-studio/forwardist/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/geffen-studio/forwardist/actions/workflows/test.yml/badge.svg"></a>
+  <a href="https://github.com/geffen-studio/forwardist/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/geffen-studio/forwardist/actions/workflows/codeql.yml/badge.svg"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/geffen-studio/forwardist"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/geffen-studio/forwardist/badge"></a>
+  <a href="https://github.com/geffen-studio/forwardist/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/geffen-studio/forwardist"></a>
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-blue"></a>
+</p>
+
+## Install
+
+Paste this in Terminal:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/geffen-studio/forwardist/main/install.sh | bash
+```
+
+It downloads the latest release, checks its SHA-256, copies Forwardist into Applications and opens it.
+
+Prefer a disk image? Download **Forwardist.dmg** from the [latest release](https://github.com/geffen-studio/forwardist/releases/latest), drag the app into Applications and open it. The first time, macOS asks you to allow it: **System Settings › Privacy & Security › Open Anyway**. Forwardist is open source and signed ad hoc, not with a paid Apple developer account.
+
+Setup then takes about five minutes, one step at a time.
+
+<p align="center"><img src="docs/media/setup.png" alt="The setup window: five steps on the left, the current step on the right" width="760"></p>
+
+## What you need
+
+- A Mac with macOS 13 or newer, Apple silicon or Intel
+- WhatsApp for Mac, signed in
+- A Gmail address with 2-Step Verification on (Forwardist sends from your own Gmail)
+- Your assistant's email address
+
+## What gets forwarded
+
+| Forwarded | Not forwarded |
+|---|---|
+| The text of new messages in your chats and groups | Photos, videos, voice messages and files |
+| Captions, plus a note when a photo or file arrives | Status updates |
+
+Verification codes and card numbers are replaced with a short note before anything is sent (you can turn this off). Group chats can be switched off too.
+
+## How it works
+
+```
+WhatsApp for Mac ──read──▶ wacrawl (read-only) ──▶ Forwardist ──Gmail──▶ your assistant's inbox
+```
+
+- **[wacrawl](https://github.com/openclaw/wacrawl)**, a small open-source reader, copies new messages from WhatsApp's database on your Mac. It can't send or change anything. It needs Full Disk Access, which the setup walks you through. Its download is pinned to one version and checked against a SHA-256 and its developer signature.
+- **Forwardist** batches new messages and sends them from your Gmail over an encrypted connection. Your Gmail app password is kept in your Mac's Keychain, never in a file.
+- Two background tasks run while your Mac is awake. When it sleeps, messages wait and go out after it wakes.
+
+<p align="center"><img src="docs/media/status.png" alt="The status screen: messages travelling from WhatsApp to Gmail to the assistant" width="760"></p>
+
+## Privacy
+
+Everything happens on your Mac. Forwardist has no server and collects nothing. The only things that leave your Mac are the emails you set up, sent from your own Gmail. Details in [PRIVACY.md](PRIVACY.md).
+
+## Remove it
+
+Open Forwardist and choose **Remove Forwardist from this Mac**. It stops the background tasks and deletes its folder, the saved app password and the reader. WhatsApp itself isn't touched, and emails already sent stay sent.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) to report a problem privately. Every release is built on GitHub from this repository, with a [build attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations) you can check:
+
+```sh
+gh attestation verify Forwardist-1.0.0.zip --repo geffen-studio/forwardist
+```
+
+## Licence
+
+MIT. Made by Geffen Studio.

@@ -1,0 +1,42 @@
+name: Release
+on:
+  push: {tags: ["v*"]}
+permissions: {contents: read}
+jobs:
+  release:
+    runs-on: macos-14
+    permissions:
+      contents: write        # create the release, update install.sh
+      id-token: write        # build attestations
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Version from tag
+        run: echo "V=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - run: scripts/bundle_python.sh
+      - run: scripts/build_app.sh "$V" "$GITHUB_RUN_NUMBER"
+      - run: scripts/smoke.sh build/Forwardist.app
+      - name: Zip and DMG
+        run: |
+          mkdir -p dist
+          ditto -c -k --keepParent build/Forwardist.app "dist/Forwardist-$V.zip"
+          brew install create-dmg
+          mkdir -p build/dmg && cp -R build/Forwardist.app build/dmg/ && cp packaging/README-first.txt "build/dmg/Read me first.txt"
+          create-dmg --volname "Forwardist $V" --window-size 560 340 --icon-size 96 \
+            --icon "Forwardist.app" 140 150 --app-drop-link 420 150 \
+            "dist/Forwardist-$V.dmg" build/dmg
+          cd dist && shasum -a 256 * > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with: {subject-path: "dist/Forwardist-*"}
+      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        with:
+          files: dist/*
+          generate_release_notes: true
+      - name: Pin the new checksum in install.sh
+        run: |
+          SUM=$(shasum -a 256 "dist/Forwardist-$V.zip" | cut -d' ' -f1)
+          git fetch origin main && git checkout main
+          sed -i '' -e "s/^VERSION=.*/VERSION=\"$V\"/" -e "s/^SHA256=\"[^\"]*\"/SHA256=\"$SUM\"/" install.sh
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "install.sh: pin v$V" && git push origin main
