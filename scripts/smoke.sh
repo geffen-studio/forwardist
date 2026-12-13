@@ -8,6 +8,6 @@ trap 'kill $pid 2>/dev/null; rm -rf "$tmp"' EXIT
 for _ in $(seq 40); do grep -q 't=' "$tmp/log" 2>/dev/null && break; sleep 0.25; done
 tok="$(grep -o 't=[A-Za-z0-9_-]*' "$tmp/log" | head -1 | cut -d= -f2)"
 [ -n "$tok" ] || { cat "$tmp/log"; exit 1; }
-curl -fsS "http://127.0.0.1:8899/?t=$tok" | grep -q "Forwardist"
-curl -fsS -X POST -H "X-Token: $tok" -H "Content-Type: application/json" -d '{}' http://127.0.0.1:8899/api/state | grep -q '"mac"'
+page="$(curl -fsS "http://127.0.0.1:8899/?t=$tok")"; grep -q "Forwardist" <<<"$page"
+state="$(curl -fsS -X POST -H "X-Token: $tok" -H "Content-Type: application/json" -d '{}' http://127.0.0.1:8899/api/state)"; grep -q '"mac"' <<<"$state"
 echo "smoke ok"
