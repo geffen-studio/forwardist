@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- The app now carries the licence texts of the Python it bundles and of its font, in `Contents/Resources/licenses`. Nothing else changed.
+
 ## 1.0.0
 
 First public release.
