@@ -22,7 +22,7 @@ curl -fsSL https://raw.githubusercontent.com/geffen-studio/forwardist/main/insta
 
 It downloads the latest release, checks its SHA-256, copies Forwardist into Applications and opens it.
 
-Prefer a disk image? Download **Forwardist.dmg** from the [latest release](https://github.com/geffen-studio/forwardist/releases/latest), drag the app into Applications and open it. The first time, macOS asks you to allow it: **System Settings › Privacy & Security › Open Anyway**. Forwardist is open source and signed ad hoc, not with a paid Apple developer account.
+Prefer a disk image? Download the **.dmg** file from the [latest release](https://github.com/geffen-studio/forwardist/releases/latest), drag the app into Applications and open it. The first time, macOS asks you to allow it: **System Settings › Privacy & Security › Open Anyway**. Forwardist is open source and signed ad hoc, not with a paid Apple developer account.
 
 Setup then takes about five minutes, one step at a time.
 
