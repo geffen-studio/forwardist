@@ -7,7 +7,7 @@ set -euo pipefail
 
 REPO="geffen-studio/forwardist"
 VERSION="1.0.0"
-SHA256="__SHA256__"   # set by the release workflow for each version
+SHA256="4b2790ca2eb01311aeb455d89154d9ecfb76cee2d4a29889409d35f1d699077c"   # set by the release workflow for each version
 
 say() { printf '%s\n' "$*"; }
 fail() { printf 'Forwardist: %s\n' "$*" >&2; exit 1; }
