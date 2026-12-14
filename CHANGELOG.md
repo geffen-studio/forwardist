@@ -10,6 +10,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Forwardist opens in its own window instead of a browser tab, with a calm light look and the Mac's own font.
 - The reader now comes inside Forwardist: nothing extra to download during setup, and setup is 4 steps instead of 5.
 - Plainer wording throughout setup.
+- The last Gmail step asks how your assistant reads email: in your own Gmail (nothing to type) or at its own address.
+- The test-email screen tells you what to ask your assistant to look for.
+- After signing in with Google, the browser tab closes itself and Forwardist comes back to the front.
+- If Google ends the sign-in later, one click on the status page signs in again, tests and resumes.
+- Forwardist stays open while its window is open, and remembers the Google sign-in if it is reopened mid-setup.
+- Fixed: finishing setup with Google sign-in failed with an unrelated "app password" message.
 - Calmer setup: the Mac check ticks item by item, every step ends on a clear "done" before you continue, nothing starts until you click, and Full Disk Access is one move (Settings and the folder open together).
 - Coming back from Settings checks access by itself and shows a clear result; the first read has its own screen.
 - Testers can install a pre-release with the one-line command by giving its version and checksum.

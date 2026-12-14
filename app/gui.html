@@ -411,7 +411,11 @@ dialog .foot{display:flex;justify-content:flex-end;gap:10px;padding:16px 32px 26
   .cp .sub{display:none}.cp b{font-size:12px;line-height:1.3;margin-top:6px}
   .card{min-height:0}.card .body{padding:28px 22px}.card .foot{padding:14px 22px 22px;flex-direction:column-reverse;align-items:stretch;gap:10px}.card .foot .sp{display:none}.card .foot .btn{justify-content:center}
   h1{font-size:32px}.how,.two,.grid2,.tiles{grid-template-columns:1fr}.sum div{grid-template-columns:1fr;gap:2px}
-  .route{flex-direction:column;align-items:center;gap:64px;padding:28px 18px}
+  .route{padding:24px 10px 20px}.node{width:31%}.node .ic{width:58px;height:58px;border-radius:18px}.node .ic svg.i{width:25px;height:25px}.node b{font-size:14px}.node span{font-size:12px;max-width:100%}
+  h1{font-size:28px}
+}
+@media (max-width:520px){
+  .route{flex-direction:column;align-items:center;gap:56px;padding:28px 18px}.node{width:180px}
 }
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
@@ -593,7 +597,7 @@ function routeHTML(cls = "", seg1 = "", seg2 = "") {
   return `<div class="route ${cls}" data-s1="${seg1}" data-s2="${seg2}" role="img" aria-label="Messages on this Mac, to your Gmail, to your assistant's inbox"><canvas></canvas>
     <div class="node"><span class="ic">${ico("chat")}</span><b>Your chats</b><span>on your Mac</span></div>
     <div class="node"><span class="ic">${ico("mail")}</span><b>Your Gmail</b><span>${esc(st.account || "sends the email")}</span></div>
-    <div class="node"><span class="ic">${ico("inbox")}</span><b>Your assistant</b><span>${esc(st.dest || "gets it in their inbox")}</span></div>
+    <div class="node"><span class="ic">${ico("inbox")}</span><b>Your assistant</b><span>${st.dest && st.account && st.dest.toLowerCase() === st.account.toLowerCase() ? "reads it in your Gmail" : esc(st.dest || "gets it in their inbox")}</span></div>
   </div>`;
 }
 
@@ -602,7 +606,7 @@ function welcomeView() {
     <h1>Your messages, in your assistant's inbox</h1>
     <p class="lead">New messages are emailed to your assistant as they arrive. No account and no servers: just your Mac and your Gmail.</p>
     ${routeHTML()}
-    <div class="need"><b>You'll need</b><span>${ico("mail")}A Gmail account</span><span>${ico("inbox")}Your assistant's email address</span></div>
+    <div class="need"><b>You'll need</b><span>${ico("mail")}A Gmail account</span><span>${ico("inbox")}An assistant that reads your email</span></div>
   </div><div class="foot"><span class="small">About 5 minutes</span><span class="sp"></span><button class="btn" data-act="start">Get started<span class="ic">${ico("arrow")}</span></button></div></section>`;
 }
 
@@ -633,6 +637,7 @@ setInterval(() => {
   q.classList.add("out");
   setTimeout(() => { quipAt++; q.textContent = QUIPS[quipAt % QUIPS.length]; q.classList.remove("out"); }, 350);
 }, 3800);
+const toFront = () => { try { window.webkit.messageHandlers.forwardist.postMessage("front"); } catch (e) {} };
 const doneHTML = (b, t) => `<div class="done"><span class="big">${ico("check")}</span><div><b>${b}</b><span>${t}</span></div></div>`;
 const READER_ICON = `<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="rdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#14b8a6"/></linearGradient></defs><rect width="40" height="40" rx="10" fill="url(#rdg)"/><path d="M11 13.5h18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H18l-5 4v-4h-2a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z" fill="#fff"/><path d="M14 18h12M14 22h8" stroke="#3b82f6" stroke-width="2" stroke-linecap="round"/></svg>`;
 const foot = (left, right) => `<div class="foot">${left || ""}<span class="sp"></span>${right || ""}</div>`;
@@ -702,12 +707,13 @@ function stepView(i, d) {
   }
   if (i === 3) {
     if (S.test_sent && !S.test_confirmed && !note.emailEdit) {
-      return `<div class="body"><h1>Did your assistant get the test email?</h1>
-        <p class="lead">We sent a short test from <b>${esc(st.account)}</b> to <b>${esc(st.dest)}</b>. It has none of your messages in it.</p>
+      const self = (st.dest || "").toLowerCase() === (st.account || "").toLowerCase();
+      return `<div class="body"><h1>Can your assistant see the test email?</h1>
+        <p class="lead">${self ? `A test email is now in <b>${esc(st.dest)}</b>.` : `A test email was sent to <b>${esc(st.dest)}</b>.`} Ask your assistant to find the email called <b>Forwardist test email</b>. It has none of your messages in it.</p>
         ${routeHTML("test")}
-        ${note.missing ? `<div class="note warn">${ico("alert")}<div><b>Let's find it.</b> Check the spam folder first. If it's not there, the address may have a typo.<p style="margin:12px 0 0;display:flex;gap:10px;flex-wrap:wrap">${btn("Send it again", "resend", {cls: "sec", busyLabel: "Sending…"})}${btn("Fix the address", "editEmail", {cls: "sec", icon: "edit"})}</p></div></div>` : `<p class="small">It usually arrives within a minute. Can't check that inbox now? You can continue and check later.</p>`}
+        ${note.missing ? `<div class="note warn">${ico("alert")}<div><b>Let's find it.</b> ${self ? "Search that Gmail for <b>Forwardist test email</b>, and look in Spam too. If it's there, your assistant may not be connected to this Gmail." : "Check the spam folder first. If it's not there, the address may have a typo."}<p style="margin:12px 0 0;display:flex;gap:10px;flex-wrap:wrap">${btn("Send it again", "resend", {cls: "sec", busyLabel: "Sending…"})}${btn("Change where it goes", "editDest", {cls: "sec", icon: "edit"})}</p></div></div>` : `<p class="small">It usually arrives within a minute. Can't check now? You can continue and check later.</p>`}
         ${noteHTML("email")}</div>` +
-        foot(btn("It didn't arrive", "notArrived", {cls: "sec"}), btn("Continue without checking", "skipCheck", {cls: "link"}) + btn("Yes, it arrived", "confirm", {icon: "check"}));
+        foot(btn("It can't find it", "notArrived", {cls: "sec"}), btn("Continue without checking", "skipCheck", {cls: "link"}) + btn("Yes, it's there", "confirm", {icon: "check"}));
     }
     const haveKey = !!(st.keychain && st.account);
     if (emailPart === "gmail") {
@@ -724,8 +730,8 @@ function stepView(i, d) {
         <div class="gacct"><span class="av">${esc(g[0].toUpperCase())}</span><div><b>${esc(g)}</b><span>${ico("check")}Allowed to send</span></div></div>
         <p class="small"><a href="#" data-act="googleSwitch">Use a different Gmail</a></p>
         ${noteHTML("email")}</div>` + foot(back, btn("Continue", "googleNext", {after: "arrow"}));
-      return `<div class="body"><h1>Connect your Gmail</h1>
-        <p class="lead">Forwardist sends from your own Gmail, so messages arrive like a normal email.</p>
+      return `<div class="body"><h1>${note.reauth ? "Sign in to Google again" : "Connect your Gmail"}</h1>
+        <p class="lead">${note.reauth ? "Messages are waiting on this Mac. They go out as soon as you sign in." : "Forwardist sends from your own Gmail, so messages arrive like a normal email."}</p>
         <button class="gsi" data-act="google" ${busy ? "disabled" : ""}><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Sign in with Google</button>
         <p class="tip">${ico("shield")}<span>Forwardist only asks for permission to <b>send</b>. It can't read, change or delete your email.</span></p>
         ${noteHTML("email")}</div>` + foot(back, "");
@@ -764,9 +770,9 @@ function stepView(i, d) {
 function problem(st) {
   const le = st.last_error; if (!le || !st.enabled) return null;
   const kind = le.split("|")[0];
-  if (/stale-sync|import-hang|reader/.test(kind)) return {seg: 1, kind: "warn", t: "Can't read WhatsApp right now", p: "This usually means the Mac was asleep or WhatsApp is signed out. If it keeps happening, check the reader still has Full Disk Access. Nothing is lost.", act: ["Open Settings", "again"]};
-  if (kind === "auth") return st.auth === "google" ? {seg: 2, kind: "bad", t: "Sign in to Google again", p: "Google ended Forwardist's permission to send. Messages are waiting and nothing is lost.", act: ["Sign in again", "editEmail"]}
-    : {seg: 2, kind: "bad", t: "Gmail stopped accepting the app password", p: "Messages are waiting in the queue. Sign in with Google to fix it for good.", act: ["Sign in with Google", "editEmail"]};
+  if (/stale-sync|import-hang|reader/.test(kind)) return {seg: 1, kind: "warn", t: "Can't read your chats right now", p: "This usually means the Mac was asleep or WhatsApp is signed out. If it keeps happening, check the reader still has Full Disk Access. Nothing is lost.", act: ["Open Settings", "again"]};
+  if (kind === "auth") return st.auth === "google" ? {seg: 2, kind: "bad", t: "Sign in to Google again", p: "Google ended Forwardist's permission to send. Messages are waiting and nothing is lost.", act: ["Sign in again", "reauth"]}
+    : {seg: 2, kind: "bad", t: "Gmail stopped accepting the app password", p: "Messages are waiting in the queue. Sign in with Google to fix it for good.", act: ["Sign in with Google", "reauth"]};
   if (kind === "smtp") return {seg: 2, kind: "warn", t: "Couldn't reach Gmail", p: "Probably the internet. Messages are waiting and will go out automatically.", act: null};
   if (kind === "source-identity") return {seg: 1, kind: "bad", t: "WhatsApp on this Mac changed", p: "It looks like WhatsApp was signed in again. Forwarding paused to be safe.", act: ["It's me, continue", "ack"]};
   return {seg: 1, kind: "warn", t: "Something needs a look", p: esc(le.split("|")[1] || kind), act: null};
@@ -783,7 +789,7 @@ function statusView() {
   const pending = (b.pending || 0) + (b.sending || 0);
   const state = !st.enabled ? `<span class="st pill paused"><i></i>Paused</span>` : pr ? `<span class="st pill ${pr.kind}"><i></i>${pr.kind === "bad" ? "Stopped" : "Delayed"}</span>` : `<span class="st pill ok"><i></i>Working</span>`;
   const head = justDone ? "You're all set" : !st.enabled ? "Forwarding is paused" : pr ? pr.t : pending ? "New messages are on their way" : "Your assistant is up to date";
-  const sub = justDone ? "New messages will reach your assistant within about 15 minutes." : !st.enabled ? "New messages wait on this Mac until you resume." : pr ? pr.p : pending ? `${pending} waiting to send. ${pending === 1 ? "It goes" : "They go"} out on the next run, within about 15 minutes.` : `Last delivery ${ago(st.last_run_ok)} · WhatsApp checked ${ago(isoSec(st.archive_last_import))}`;
+  const sub = justDone ? "New messages will reach your assistant within about 15 minutes." : !st.enabled ? "New messages wait on this Mac until you resume." : pr ? pr.p : pending ? `${pending} waiting to send. ${pending === 1 ? "It goes" : "They go"} out on the next run, within about 15 minutes.` : `Last delivery ${ago(st.last_run_ok)} · Chats checked ${ago(isoSec(st.archive_last_import))}`;
   const ev = (st.recent || []).length ? `<ul class="events">${st.recent.map(e => `<li class="${e.state === "sent" ? "" : "pend"}"><span class="t">${clock(e.t)}</span><span class="d"></span><div><b>${e.state === "sent" ? "Delivered" : "Waiting to send"}</b><span> · ${e.n} message${e.n === 1 ? "" : "s"}</span></div></li>`).join("")}</ul>` : `<p class="empty">Nothing yet. Deliveries appear here as new messages come in.</p>`;
   const sent = b.sent || 0;
   const big = justDone ? `<svg class="bigcheck" viewBox="0 0 84 84" fill="none" aria-hidden="true"><circle cx="42" cy="42" r="38" stroke="#30d158" stroke-width="5" stroke-linecap="round" transform="rotate(-90 42 42)"/><path d="M26 43l11 11 22-24" stroke="#30d158" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>` : "";
@@ -845,7 +851,7 @@ function advancedView() {
 function removedView() {
   return `<section class="card"><div class="body">
     <h1>Removed</h1><p class="lead">Forwarding has stopped and its data is deleted from this Mac. A few last things, if you like:</p>
-    <ol class="do"><li><span>In <b>Full Disk Access</b>, select <b>Forwardist Reader</b> and click −. ${btn("Open it", "fda", {cls: "link"})}</span></li>
+    <ol class="do"><li><span>In <b>Full Disk Access</b>, select <b>Forwardist Reader</b> and click −. ${btn("Open it", "fdaOnly", {cls: "link"})}</span></li>
     <li><span>If you like, check <a href="#" data-url="https://myaccount.google.com/connections">your Google account</a>: Forwardist should no longer be listed.</span></li>
     <li><span>Drag Forwardist from Applications to the Trash.</span></li></ol></div></section>`;
 }
@@ -888,7 +894,16 @@ const ACT = {
   import() { busy = "import"; view = 2; delete note.access; job("/api/import", {}, "access", null); },
   prevStep() { readForm(); const first = flags().indexOf(false); const cur = view != null ? view : (first === -1 ? 4 : first); view = Math.max(0, cur - 1); if (view === 1) view = 0; if (view === 3) emailPart = "dest"; note = {}; render(); },
   toGmail() { readForm(); delete note.email; emailPart = "gmail"; render(); },
-  google() { busy = "google"; delete note.email; delete note.googleSwitch; job("/api/google", {}, "email", null).then(() => { if (quietCancel) { quietCancel = false; delete note.email; render(); } }); },
+  google() { busy = "google"; delete note.email; job("/api/google", {}, "email", null).then(() => {
+      if (quietCancel) { quietCancel = false; delete note.email; render(); return; }
+      if (!note.email) { delete note.googleSwitch; toFront(); render(); }
+      if (note.reauth && !note.email && S.google && S.google.account) {   // signed in again from the status page: save and test in one go
+        const st = S.status || {}; delete note.reauth;
+        form.account = S.google.account; form.password = "";
+        form.where = (st.dest || "").toLowerCase() === (st.account || "").toLowerCase() ? "same" : "other"; form.dest = st.dest || form.account;
+        ACT.save();
+      }
+    }); },
   googleAgain() { api("/api/google-again"); },
   googleCancel() { quietCancel = true; api("/api/google-cancel"); },
   googleSwitch() { note.googleSwitch = true; delete note.email; render(); },
@@ -907,6 +922,9 @@ const ACT = {
   notArrived() { note.missing = true; render(); },
   async confirm() { await api("/api/confirm-test"); view = null; await refresh(); },
   async skipCheck() { await api("/api/confirm-test", {skipped: true}); view = null; await refresh(); },
+  reauth() { editing = true; note = {emailEdit: true, googleSwitch: true, reauth: true}; emailPart = "gmail"; view = 3; render(); },
+  fdaOnly() { api("/api/open-fda", {what: "settings"}); },
+  editDest() { const st = S.status || {}; note.emailEdit = true; delete note.missing; form.account = st.account || form.account; form.where = null; emailPart = "dest"; view = 3; render(); },
   editEmail() { const st = S.status || {}; if (installed()) editing = true; note.emailEdit = true; emailPart = "gmail"; form.account = st.account || form.account; view = 3; render(); },
   backTest() { delete note.emailEdit; render(); },
   cancelEdit() { editing = false; delete note.emailEdit; delete note.email; view = null; render(); },

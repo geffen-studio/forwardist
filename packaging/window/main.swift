@@ -17,7 +17,7 @@ func pageURL() -> URL {
 }
 let url = pageURL()
 
-final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
+final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     var window: NSWindow!
     var web: WKWebView!
 
@@ -34,6 +34,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
 
         let cfg = WKWebViewConfiguration()
         cfg.websiteDataStore = .nonPersistent()   // nothing kept between openings
+        cfg.userContentController.add(self, name: "forwardist")   // the page can ask to come back to the front
         web = WKWebView(frame: .zero, configuration: cfg)
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -83,6 +84,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
         win.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         winItem.submenu = win
         NSApp.mainMenu = main
+    }
+
+    // The page says "front" when the browser part of Google sign-in is done: come back to the user.
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard (message.body as? String) == "front" else { return }
+        window.orderFrontRegardless()
+        NSApp.activate(ignoringOtherApps: true)
+        if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }

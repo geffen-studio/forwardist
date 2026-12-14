@@ -985,10 +985,12 @@ def main(argv=None):
         elif a.cmd == "ack-source":
             arc = Archive(cfg["archive"]); r.ledger.set_meta("store_identity", arc.state("merge_source_store_identity") or ""); r.ledger.set_meta("msg_count", arc.count())
         elif a.cmd == "test-email":
-            m = EmailMessage(); m["From"], m["To"], m["Subject"] = cfg["account"], r.dest(), "[Forwardist] synthetic test message"
-            m.set_content("Synthetic one-line test from the Forwardist. No WhatsApp content.\n")
+            m = EmailMessage(); m["From"], m["To"], m["Subject"] = cfg["account"], r.dest(), "Forwardist test email"
+            m.set_content("This is a test from Forwardist. If your assistant can see this email, everything is connected.\n\nIt has none of your messages in it.\n")
             try:
                 print("accepted:", r._smtp_send(m, cfg["account"], r.get_password(cfg["account"])))
+                if (r.ledger.meta("last_error") or "").startswith("auth|"):   # sending works again: clear the sign-in warning
+                    with r.ledger.txn(): r.ledger.db.execute("delete from meta where key='last_error'")
             except smtplib.SMTPAuthenticationError:
                 raise RelayError("auth", "Google sign-in expired or was removed. Sign in again" if uses_google(cfg)
                                  else "Gmail rejected the app password")

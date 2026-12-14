@@ -20,20 +20,20 @@ Paste this in Terminal:
 curl -fsSL https://raw.githubusercontent.com/geffen-studio/forwardist/main/install.sh | bash
 ```
 
-It downloads the latest release, checks its SHA-256, copies Forwardist into Applications and opens it.
+It downloads the latest release, checks its SHA-256, copies Forwardist into Applications and opens it in its own window.
 
 Prefer a disk image? Download the **.dmg** file from the [latest release](https://github.com/geffen-studio/forwardist/releases), drag the app into Applications and open it. The first time, macOS asks you to allow it: **System Settings › Privacy & Security › Open Anyway**. Forwardist is open source and signed ad hoc, not with a paid Apple developer account.
 
 Setup then takes about five minutes, one step at a time.
 
-<p align="center"><img src="docs/media/setup.png" alt="The setup window: five steps on the left, the current step on the right" width="760"></p>
+<p align="center"><img src="docs/media/setup.png" alt="The setup window: four steps on the left, the current step on the right" width="760"></p>
 
 ## What you need
 
 - A Mac with macOS 13 or newer, Apple silicon or Intel
 - WhatsApp for Mac, signed in
 - A Gmail address (Forwardist sends from your own Gmail)
-- Your assistant's email address
+- An AI assistant that reads email: one connected to your Gmail (Claude, ChatGPT, Gemini and others can be), or one with its own email address
 
 ## What gets forwarded
 

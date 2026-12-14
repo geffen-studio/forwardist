@@ -141,6 +141,9 @@ def state():
                  test_sent=m["test_sent"], test_confirmed=m["test_confirmed"], test_skipped=m["test_skipped"], filevault=m["filevault"])
         s["status"]["advanced"] = {"hide_codes": m["hide_codes"], "groups": m["groups"], "keep_sent_days": m["keep_sent_days"]}
         return s
+    if GOOGLE["account"] is None and not JOB["running"]:
+        GOOGLE["account"] = google_account_on_mac() or None
+        s["google"] = {"account": GOOGLE["account"]}
     s["reader"] = reader_ok()
     c, out, err = relay("status", "--json", timeout=60)
     try:
@@ -182,7 +185,8 @@ def job_install_reader():
         data = open(bundled, "rb").read()
         lic = os.path.join(RES, "reader", "LICENSE")
         lic_text = open(lic, "rb").read() if os.path.exists(lic) else b""
-        return place_reader(data, lic_text)
+        ok, msg = place_reader(data, lic_text)
+        if ok: return ok, msg      # otherwise fall through and fetch the pinned release instead
     with tempfile.TemporaryDirectory() as td:
         tgz = os.path.join(td, "w.tgz")
         c, _, err = sh(["/usr/bin/curl", "-fsSL", "--max-time", "300", "-o", tgz, URL.format(v=READER_VERSION, a=asset)], timeout=320)
@@ -297,16 +301,13 @@ def job_google():
     c, out, err = relay("set-google-token", "--account", email, "--stdin", stdin=refresh + "\n")
     if c != 0: return False, err_text(out, err)
     GOOGLE["account"] = email
-    bring_to_front()
     return True, "connected"
 
-def bring_to_front():
-    """After the browser part, take the user straight back to Forwardist's window."""
-    try:
-        url = open(URL_FILE).read().strip()
-    except OSError:
-        return
-    if os.path.exists(WINDOW): show(url)
+def google_account_on_mac():
+    """The Gmail whose Google sign-in is saved in Keychain (so a restart mid-setup doesn't ask again)."""
+    c, out, err = sh(["/usr/bin/security", "find-generic-password", "-s", "forwardist-google"], timeout=20)
+    m = re.search(r'"acct"<blob>="([^"]+)"', (out or "") + (err or "")) if c == 0 else None
+    return m.group(1) if m and EMAIL_RE.match(m.group(1)) else None
 
 def google_saved(account):
     if MOCK: return True
@@ -456,17 +457,23 @@ class H(http.server.BaseHTTPRequestHandler):
 def watchdog():
     while True:
         time.sleep(10)
+        if WINPROC and WINPROC[0].poll() is None:
+            continue   # our window is open: stay up even if its timers are napping in the background
         if time.time() - LAST_PING[0] > 120 and not JOB["running"]:
             os._exit(0)
 
 URL_FILE = os.path.join(BASE, ".gui-url")
 WINDOW = os.path.join(os.path.dirname(RES), "MacOS", "ForwardistWindow")
 
-def show(url):
+WINPROC = []   # the window process this server opened, if any
+
+def show(url, track=False):
     """Open the page in Forwardist's own window; fall back to the default browser."""
     if os.path.exists(WINDOW) and os.access(WINDOW, os.X_OK) and not os.environ.get("FORWARDIST_BROWSER"):
         try:
-            subprocess.Popen([WINDOW, url + "&app=1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); return
+            p = subprocess.Popen([WINDOW, url + "&app=1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            if track: WINPROC[:] = [p]
+            return
         except OSError:
             pass
     subprocess.Popen(["/usr/bin/open", url])
@@ -495,7 +502,7 @@ def main():
         os.chmod(URL_FILE, 0o600)
     threading.Thread(target=watchdog, daemon=True).start()
     if sys.platform == "darwin" and not MOCK:
-        show(url)
+        show(url, track=True)
     else:
         print(url, flush=True)
     srv.serve_forever()
