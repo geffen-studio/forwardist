@@ -1,5 +1,5 @@
 #!/bin/bash
-# Forwardist: opens the setup and status page in your browser.
+# Forwardist: opens the setup and status page in its own window (or your browser as a fallback).
 # Uses the Python bundled inside the app, so no Apple developer tools are needed.
 RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
 PY="$RES/python/$(/usr/bin/uname -m)/bin/python3"

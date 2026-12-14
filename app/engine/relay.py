@@ -13,11 +13,12 @@ from email.message import EmailMessage
 READER_VERSION = "0.4.1"                   # tested/pinned; see README "Upgrading"
 KEYCHAIN_SERVICE = "forwardist-smtp"            # Gmail app password (older setups)
 GOOGLE_SERVICE = "forwardist-google"            # Google sign-in (refresh token), used from 1.1.0
-# Google sign-in for the Forwardist desktop app (Geffen Studio's Google Cloud project).
-# Desktop apps can't keep a client secret private, so Google treats these as public
-# identifiers; PKCE protects each sign-in. See https://developers.google.com/identity/protocols/oauth2/native-app
-GOOGLE_CLIENT_ID = ""
-GOOGLE_CLIENT_SECRET = ""
+# Google sign-in for the Forwardist desktop app (Geffen Studio's Google Cloud project "forwardist").
+# Desktop apps can't keep a client secret private (Google calls them public clients); PKCE protects
+# each sign-in. The secret is added to release builds from the repository's Actions secrets, so it
+# isn't in the source. See https://developers.google.com/identity/protocols/oauth2/native-app
+GOOGLE_CLIENT_ID = "951460208272-ofrlt0tsf00utc2v0ega2fcvdqrl167e.apps.googleusercontent.com"
+GOOGLE_CLIENT_SECRET = ""   # filled in by scripts/build_app.sh
 GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"   # send only: no reading, no deleting
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"

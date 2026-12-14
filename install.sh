@@ -11,6 +11,13 @@ REPO="geffen-studio/forwardist"
 VERSION="1.0.3"
 SHA256="165f9818e5b568bfef054d31f0070d24696f2ed251c50223550ae01f929e8bfc"   # set by the release workflow for each version
 
+# Testing a pre-release: give both its version and the SHA-256 from its release page, e.g.
+#   curl -fsSL .../install.sh | FORWARDIST_VERSION=1.1.0-beta.1 FORWARDIST_SHA256=<sum> bash
+if [ -n "${FORWARDIST_VERSION:-}" ] || [ -n "${FORWARDIST_SHA256:-}" ]; then
+  VERSION="${FORWARDIST_VERSION:-}"; SHA256="${FORWARDIST_SHA256:-}"
+  case "${VERSION}" in [0-9]*.[0-9]*.[0-9]*) ;; *) VERSION="" ;; esac
+fi
+
 DMG_PAGE="https://github.com/${REPO}/releases"
 HELP_PAGE="https://github.com/${REPO}/issues/new/choose"
 step="starting"
@@ -29,7 +36,9 @@ step="checking this Mac"
 [ "$(uname -s)" = "Darwin" ] || fail "this installer is for macOS."
 major="$(sw_vers -productVersion | cut -d. -f1)"
 [ "${major}" -ge 13 ] || fail "it needs macOS 13 (Ventura) or newer."
+[ -n "${VERSION}" ] || fail "that version number doesn't look right."
 case "${SHA256}" in *[!0-9a-f]*|"") fail "this copy of the installer has no checksum. Use the one from the latest release." ;; esac
+[ "${#SHA256}" -eq 64 ] || fail "the checksum should be 64 characters."
 
 tmp="$(mktemp -d)"; trap 'rm -rf "${tmp}"' EXIT
 zip="${tmp}/Forwardist.zip"

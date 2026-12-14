@@ -254,7 +254,7 @@ def job_google():
     if MOCK:
         time.sleep(2); GOOGLE["account"] = MOCK_STATE.get("google_account") or "you@gmail.com"; return True, "connected"
     eng = engine()
-    if not eng.GOOGLE_CLIENT_ID:
+    if not (eng.GOOGLE_CLIENT_ID and eng.GOOGLE_CLIENT_SECRET):
         return False, "google-not-ready"
     verifier, challenge = eng.pkce_pair()
     expect = secrets.token_urlsafe(24)
@@ -451,6 +451,16 @@ def watchdog():
             os._exit(0)
 
 URL_FILE = os.path.join(BASE, ".gui-url")
+WINDOW = os.path.join(os.path.dirname(RES), "MacOS", "ForwardistWindow")
+
+def show(url):
+    """Open the page in Forwardist's own window; fall back to the default browser."""
+    if os.path.exists(WINDOW) and os.access(WINDOW, os.X_OK) and not os.environ.get("FORWARDIST_BROWSER"):
+        try:
+            subprocess.Popen([WINDOW, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); return
+        except OSError:
+            pass
+    subprocess.Popen(["/usr/bin/open", url])
 
 def reuse_running():
     """If a window server is already running, just reopen its page."""
@@ -460,7 +470,7 @@ def reuse_running():
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # never route localhost through a proxy
         with opener.open(url, timeout=3) as r:
             if r.status == 200:
-                subprocess.Popen(["/usr/bin/open", url]); return True
+                show(url); return True
     except Exception:
         pass
     return False
@@ -476,7 +486,7 @@ def main():
         os.chmod(URL_FILE, 0o600)
     threading.Thread(target=watchdog, daemon=True).start()
     if sys.platform == "darwin" and not MOCK:
-        subprocess.Popen(["/usr/bin/open", url])
+        show(url)
     else:
         print(url, flush=True)
     srv.serve_forever()
