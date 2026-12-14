@@ -270,6 +270,12 @@ details.more>*:not(summary){margin-top:12px}details.more p{font-size:15px;color:
 .gacct{display:flex;align-items:center;gap:14px;max-width:420px;padding:14px 18px;border-radius:16px;background:#fff;box-shadow:0 0 0 1px var(--line),0 10px 28px rgba(11,19,32,.08);margin:0 0 14px;animation:pop .5s var(--spring)}
 .gacct .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--blue);color:#fff;font-weight:700;font-size:18px}
 .gacct b{display:block;font-size:16px}.gacct div span{display:inline-flex;align-items:center;gap:6px;color:var(--green);font-size:14px;font-weight:600}.gacct svg.i{width:16px;height:16px}
+.where{display:grid;gap:10px;max-width:560px;margin:0 0 18px}
+.where button{display:flex;gap:14px;align-items:flex-start;text-align:left;padding:16px 18px;border-radius:16px;border:1px solid var(--line);background:#fff;font:inherit;color:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.where button[aria-checked=true]{border-color:var(--blue-hi);box-shadow:0 0 0 3px var(--blue-tint)}
+.where button > span:last-child{display:grid;gap:3px}.where b{font-weight:650}.where button > span:last-child > span{font-size:14.5px;color:var(--mute)}
+.where .rd{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line-ctl);flex:none;margin-top:1px;transition:box-shadow .15s}
+.where button[aria-checked=true] .rd{box-shadow:inset 0 0 0 6px var(--blue-hi)}
 .gbox{display:flex;align-items:center;gap:12px;max-width:420px;padding:14px 16px;border-radius:14px;background:#1f1f1f;color:#e3e3e3;font:15px/1.3 -apple-system,sans-serif;margin:2px 0 16px}
 .gbox .gm{font-weight:800;color:#ea4335}.gbox .tick{margin-left:auto;width:22px;height:22px;border-radius:5px;background:#a8c7fa;color:#062e6f;display:grid;place-items:center;animation:tickIn 2.4s var(--ease) infinite}
 .gbox .tick svg.i{width:16px;height:16px;stroke-width:3}
@@ -724,10 +730,19 @@ function stepView(i, d) {
         <p class="tip">${ico("shield")}<span>Forwardist only asks for permission to <b>send</b>. It can't read, change or delete your email.</span></p>
         ${noteHTML("email")}</div>` + foot(back, "");
     }
-    return `<div class="body"><h1>Where should messages go?</h1>
-      <p class="lead">Enter your assistant's email address. We'll send a short test there first.</p>
+    const acct = form.account || st.account || "";
+    if (!form.where) form.where = st.dest && acct && st.dest.toLowerCase() !== acct.toLowerCase() ? "other" : "same";
+    const same = form.where === "same";
+    return `<div class="body"><h1>How does your assistant read email?</h1>
+      <p class="lead">Messages arrive as emails, so your assistant reads them like any other email. Pick what fits.</p>
       <div class="form">
-        <div class="field"><label for="f-dest">Your assistant's email address</label><input id="f-dest" type="email" placeholder="assistant@example.com" value="${esc(form.dest || st.dest || "")}"><p class="hint">The address your assistant reads.</p></div>
+        <div class="where" role="radiogroup" aria-label="How your assistant reads email">
+          <button role="radio" data-where="same" aria-checked="${same}"><span class="rd"></span><span><b>It's connected to my Gmail</b>
+            <span>Like Claude, ChatGPT or Gemini with Gmail connected. Messages go to <b>${esc(acct)}</b>, where it already looks.</span></span></button>
+          <button role="radio" data-where="other" aria-checked="${!same}"><span class="rd"></span><span><b>It has its own email address</b>
+            <span>Some assistants get their own inbox. Messages go there.</span></span></button>
+        </div>
+        ${same ? "" : `<div class="field"><label for="f-dest">Your assistant's email address</label><input id="f-dest" type="email" placeholder="assistant@example.com" value="${esc(form.dest && form.dest !== acct ? form.dest : st.dest && st.dest !== acct ? st.dest : "")}"></div>`}
         <div class="field"><label id="l-bf">Send the last 7 days too?</label>
           <div class="seg-ctl" role="group" aria-labelledby="l-bf">
             <button data-bf="0" aria-pressed="${form.backfill === "0"}" ${st.initialized ? "disabled" : ""}>No, only new messages</button>
@@ -859,7 +874,8 @@ async function job(path, body, key, waitHtml, onOk) {
 }
 function readForm() {
   const v = id => { const el = $(id); return el ? el.value.trim() : ""; };
-  if ($("#f-dest")) form.dest = v("#f-dest");
+  if (form.where === "same") form.dest = form.account || (S && S.status && S.status.account) || "";
+  else if ($("#f-dest")) form.dest = v("#f-dest");
 }
 const EMAIL = /^[^@\s"]+@[^@\s"]+\.[^@\s"]+$/;
 const ACT = {
@@ -915,6 +931,7 @@ function wire() {
     busy = "adv"; job("/api/advanced", {keep_sent_days: +el.dataset.keep}, "adv", null);
   });
   document.querySelectorAll("[data-bf]").forEach(el => el.onclick = () => { readForm(); form.backfill = el.dataset.bf; render(); });
+  document.querySelectorAll("[data-where]").forEach(el => el.onclick = () => { readForm(); form.where = el.dataset.where; render(); if (form.where === "other" && $("#f-dest")) $("#f-dest").focus(); });
   document.querySelectorAll("[data-url]").forEach(el => el.onclick = e => { e.preventDefault(); api("/api/open-url", {url: el.dataset.url}); });
   const enter = {"f-dest": "save"};
   document.querySelectorAll("#main input[type=email]").forEach(el => el.onkeydown = e => { if (e.key === "Enter" && enter[el.id]) ACT[enter[el.id]](); });
