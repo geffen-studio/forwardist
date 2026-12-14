@@ -32,7 +32,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .win{max-width:1140px;margin:0 auto;padding:7px;border-radius:30px;background:rgba(255,255,255,.08);box-shadow:0 0 0 1px rgba(255,255,255,.15),0 60px 140px rgba(0,0,0,.65),0 0 110px rgba(10,132,255,.16);transform-origin:50% 30%}
 .win.enter{animation:winIn 1.15s var(--ease) both}
 .win.hold{opacity:0}
-@keyframes winIn{0%{opacity:0;transform:translateY(46px) rotateX(9deg) scale(.95);filter:blur(14px) brightness(1.7)}55%{filter:blur(0) brightness(1.12)}100%{opacity:1;transform:none;filter:none}}
+@keyframes winIn{0%{opacity:0;transform:translateY(46px) rotateX(9deg) scale(.95)}100%{opacity:1;transform:none}}
 .core{border-radius:23px;overflow:hidden;background:#fbfcfe;box-shadow:inset 0 1px 0 #fff;min-height:620px;display:flex;flex-direction:column}
 .bar{height:56px;display:flex;align-items:center;gap:11px;padding:0 22px;border-bottom:1px solid var(--line);background:#f4f6f9}
 .mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(150deg,#2a8bff,#0a5fd0);color:#fff;display:grid;place-items:center;box-shadow:0 4px 12px rgba(10,111,224,.35),inset 0 1px 0 rgba(255,255,255,.35)}
@@ -98,7 +98,7 @@ p{margin:0 0 14px;max-width:62ch}
 .in .foot{animation-delay:.3s}.in>.grid2{animation-delay:.22s}
 .in h1{animation:wide 1s var(--ease) both}
 @keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
-@keyframes wide{from{opacity:0;transform:translateY(16px);filter:blur(8px);font-stretch:125%}to{opacity:1;transform:none;filter:none;font-stretch:104%}}
+@keyframes wide{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 
 /* buttons */
 .btn{position:relative;font:inherit;font-weight:650;font-size:16px;display:inline-flex;align-items:center;gap:10px;border:0;border-radius:999px;padding:0 24px;height:52px;cursor:pointer;background:linear-gradient(180deg,var(--blue-hi),var(--blue));color:#fff;overflow:hidden;transition:transform .18s var(--ease),box-shadow .18s,filter .18s;box-shadow:0 10px 26px rgba(10,111,224,.36),inset 0 1px 0 rgba(255,255,255,.3)}
@@ -541,7 +541,7 @@ function trackView(d, first, cur) {
   const sub = [
     d[0] ? `macOS ${esc(S.mac)}` : "",
     d[1] ? "Installed and verified" : "",
-    d[2] ? "WhatsApp readable" : "",
+    d[2] ? "Messages readable" : "",
     d[3] ? (S.test_skipped ? "Test email sent, not checked yet" : "Test email received") : "",
     d[4] ? "Running" : "",
   ];
@@ -558,8 +558,8 @@ function trackView(d, first, cur) {
 
 function routeHTML(cls = "", seg1 = "", seg2 = "") {
   const st = (S && S.status) || {};
-  return `<div class="route ${cls}" data-s1="${seg1}" data-s2="${seg2}" role="img" aria-label="WhatsApp on this Mac, to your Gmail, to your assistant's inbox"><canvas></canvas>
-    <div class="node"><span class="ic">${ico("chat")}</span><b>WhatsApp</b><span>on this Mac</span></div>
+  return `<div class="route ${cls}" data-s1="${seg1}" data-s2="${seg2}" role="img" aria-label="Messages on this Mac, to your Gmail, to your assistant's inbox"><canvas></canvas>
+    <div class="node"><span class="ic">${ico("chat")}</span><b>Your chats</b><span>on this Mac</span></div>
     <div class="node"><span class="ic">${ico("mail")}</span><b>Your Gmail</b><span>${esc(st.account || "sends the email")}</span></div>
     <div class="node"><span class="ic">${ico("inbox")}</span><b>Your assistant</b><span>${esc(st.dest || "gets it in their inbox")}</span></div>
   </div>`;
@@ -568,7 +568,7 @@ function routeHTML(cls = "", seg1 = "", seg2 = "") {
 function welcomeView() {
   return `<section class="card"><div class="body">
     <h1>Your messages, in your assistant's inbox</h1>
-    <p class="lead">New WhatsApp messages on this Mac are emailed to your assistant. It runs on this Mac only.</p>
+    <p class="lead">New messages on this Mac are emailed to your assistant. It runs on this Mac only.</p>
     ${routeHTML()}
     <div class="need"><b>You'll need</b><span>${ico("mail")}A Gmail account</span><span>${ico("inbox")}Your assistant's email address</span></div>
   </div><div class="foot"><span class="small">About 5 minutes</span><span class="sp"></span><button class="btn" data-act="start">Get started<span class="ic">${ico("arrow")}</span></button></div></section>`;
@@ -613,18 +613,18 @@ function stepView(i, d) {
       <details class="more"><summary>Details</summary><dl class="label"><dt>Name</dt><dd>Forwardist Reader · open source, MIT licence</dd><dt>What it does</dt><dd>Reads new WhatsApp messages on this Mac. It can't send or change anything.</dd></dl></details>
       </div>` + foot("", btn("Continue", "next", {after: "arrow"}));
     return `<div class="body"><h1>${failed ? "The reader didn't install" : "Add the reader"}</h1>
-      <p class="lead">A small open-source helper that reads WhatsApp on this Mac. It can't send or change anything.</p>
+      <p class="lead">A small open-source helper that reads your chats on this Mac. It can't send or change anything.</p>
       <div class="rdcard"><span class="rdi big">${READER_ICON}</span><div><b>Forwardist Reader</b><span>About 5 MB · checked before it's installed</span></div></div>
       ${noteHTML("reader")}</div>` + foot("", btn(failed ? "Try again" : "Add the reader", "install", {busyLabel: "Adding…"}));
   }
   if (i === 2) {
     const err = note.access && note.access.kind === "err";
     const blocked = err && /blocked|Full Disk Access|not permitted/i.test(note.access.raw || "");
-    if (busy === "import") return `<div class="body"><h1>Reading WhatsApp for the first time</h1>
+    if (busy === "import") return `<div class="body"><h1>Reading your chats for the first time</h1>
       <p class="lead">This usually takes less than a minute. Nothing is sent yet.</p>
       <div class="readbar" aria-hidden="true"><i></i></div>
       <p class="small" data-elapsed>Working…</p></div>` + foot("", "");
-    if (d[2]) return `<div class="body"><h1>WhatsApp can be read</h1>
+    if (d[2]) return `<div class="body"><h1>Your chats can be read</h1>
       ${doneHTML("Access allowed", "That was the only permission Forwardist needs.")}
       </div>` + foot("", btn("Continue", "next", {after: "arrow"}));
     const demo = (cls) => `<div class="demo ${cls}" aria-hidden="true">
@@ -640,7 +640,7 @@ function stepView(i, d) {
     if (blocked) return `<div class="body"><h1>Not allowed yet</h1>
       <p class="lead">In Settings, <b>Forwardist Reader</b> should be in the list with its switch on, like this. Not in the list? Drag it in from the folder.</p>
       ${demo("s2 err")}</div>` + foot(btn("Open them again", "fda", {cls: "link"}), btn("Check again", "import", {icon: "refresh"}));
-    if (!openedSettings) return `<div class="body"><h1>Let the reader see WhatsApp</h1>
+    if (!openedSettings) return `<div class="body"><h1>Let the reader see your chats</h1>
       <p class="lead">macOS asks for your OK once. Click below: Settings and a folder open side by side. Drag <b>Forwardist Reader</b> from the folder into the list.</p>
       ${demo("s1")}${noteHTML("access")}</div>` + foot("", btn("Open Settings and the folder", "fda", {icon: "ext"}));
     return `<div class="body"><h1>Drag Forwardist Reader into the list</h1>
@@ -650,7 +650,7 @@ function stepView(i, d) {
   if (i === 3) {
     if (S.test_sent && !S.test_confirmed && !note.emailEdit) {
       return `<div class="body"><h1>Did your assistant get the test email?</h1>
-        <p class="lead">We sent a short test from <b>${esc(st.account)}</b> to <b>${esc(st.dest)}</b>. It has no WhatsApp content.</p>
+        <p class="lead">We sent a short test from <b>${esc(st.account)}</b> to <b>${esc(st.dest)}</b>. It has none of your messages in it.</p>
         ${routeHTML("test")}
         ${note.missing ? `<div class="note warn">${ico("alert")}<div><b>Let's find it.</b> Check the spam folder first. If it's not there, the address may have a typo.<p style="margin:12px 0 0;display:flex;gap:10px;flex-wrap:wrap">${btn("Send it again", "resend", {cls: "sec", busyLabel: "Sending…"})}${btn("Fix the address", "editEmail", {cls: "sec", icon: "edit"})}</p></div></div>` : `<p class="small">It usually arrives within a minute. Can't check that inbox now? You can continue and check later.</p>`}
         ${noteHTML("email")}</div>` +
@@ -691,9 +691,9 @@ function stepView(i, d) {
   if (i === 4) {
     return `<div class="body"><h1>Turn it on</h1>
       <p class="lead">Last step.</p>
-      <dl class="sum"><div><dt>Read from</dt><dd>WhatsApp on this Mac</dd></div><div><dt>Sent from</dt><dd>${esc(st.account)}</dd></div><div><dt>Delivered to</dt><dd>${esc(st.dest)}</dd></div></dl>
+      <dl class="sum"><div><dt>Read from</dt><dd>Your chats on this Mac</dd></div><div><dt>Sent from</dt><dd>${esc(st.account)}</dd></div><div><dt>Delivered to</dt><dd>${esc(st.dest)}</dd></div></dl>
       <p class="what">Sends the text of new messages and captions, plus a note when a photo or file arrives. Media files and status updates stay on this Mac.</p>
-      <p class="consent">Turning on emails your new WhatsApp messages to <b>${esc(st.dest)}</b>. Emails already sent can't be unsent.</p>
+      <p class="consent">Turning on emails your new messages to <b>${esc(st.dest)}</b>. Emails already sent can't be unsent.</p>
       ${noteHTML("on")}</div>` + foot(btn("Back", "prevStep", {cls: "sec", icon: "back"}), btn("Turn on", "enable", {icon: "power", busyLabel: "Turning on…"}));
   }
 }
@@ -720,7 +720,7 @@ function statusView() {
   const pending = (b.pending || 0) + (b.sending || 0);
   const state = !st.enabled ? `<span class="st pill paused"><i></i>Paused</span>` : pr ? `<span class="st pill ${pr.kind}"><i></i>${pr.kind === "bad" ? "Stopped" : "Delayed"}</span>` : `<span class="st pill ok"><i></i>Working</span>`;
   const head = justDone ? "You're all set" : !st.enabled ? "Forwarding is paused" : pr ? pr.t : pending ? "New messages are on their way" : "Your assistant is up to date";
-  const sub = justDone ? "New WhatsApp messages will reach your assistant within about 15 minutes." : !st.enabled ? "New messages wait on this Mac until you resume." : pr ? pr.p : pending ? `${pending} waiting to send. ${pending === 1 ? "It goes" : "They go"} out on the next run, within about 15 minutes.` : `Last delivery ${ago(st.last_run_ok)} · WhatsApp checked ${ago(isoSec(st.archive_last_import))}`;
+  const sub = justDone ? "New messages will reach your assistant within about 15 minutes." : !st.enabled ? "New messages wait on this Mac until you resume." : pr ? pr.p : pending ? `${pending} waiting to send. ${pending === 1 ? "It goes" : "They go"} out on the next run, within about 15 minutes.` : `Last delivery ${ago(st.last_run_ok)} · WhatsApp checked ${ago(isoSec(st.archive_last_import))}`;
   const ev = (st.recent || []).length ? `<ul class="events">${st.recent.map(e => `<li class="${e.state === "sent" ? "" : "pend"}"><span class="t">${clock(e.t)}</span><span class="d"></span><div><b>${e.state === "sent" ? "Delivered" : "Waiting to send"}</b><span> · ${e.n} message${e.n === 1 ? "" : "s"}</span></div></li>`).join("")}</ul>` : `<p class="empty">Nothing yet. Deliveries appear here as new messages come in.</p>`;
   const sent = b.sent || 0;
   const big = justDone ? `<svg class="bigcheck" viewBox="0 0 84 84" fill="none" aria-hidden="true"><circle cx="42" cy="42" r="38" stroke="#30d158" stroke-width="5" stroke-linecap="round" transform="rotate(-90 42 42)"/><path d="M26 43l11 11 22-24" stroke="#30d158" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>` : "";
@@ -731,7 +731,7 @@ function statusView() {
       <div class="tiles">
         <div class="tile"><div><span class="n">${odoHTML(sent)}</span><span class="l">emails sent<br>so far</span></div></div>
         <div class="tile"><div><span class="n" style="font-size:30px">${pending}</span><span class="l">${pending ? "waiting to send" : "nothing waiting"}</span></div></div>
-        <div class="tile"><div><span class="l" style="font-size:15px;color:var(--ink)"><b>WhatsApp checked</b><br>${ago(isoSec(st.archive_last_import))}</span></div></div>
+        <div class="tile"><div><span class="l" style="font-size:15px;color:var(--ink)"><b>Chats checked</b><br>${ago(isoSec(st.archive_last_import))}</span></div></div>
       </div>
       ${noteHTML("status")}
     </div></section>
@@ -885,11 +885,11 @@ const FX = (() => {
   const eo = x => 1 - Math.pow(1 - x, 4), eio = x => x < .5 ? 8 * x ** 4 : 1 - Math.pow(-2 * x + 2, 4) / 2, ex = x => x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
   let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const bg = $("#bg"), bx = bg.getContext("2d"), fc = $("#fxc"), fx = fc.getContext("2d");
-  let VW = 0, VH = 0, DPR = 1;
+  let VW = 0, VH = 0, DPR = 1, FX = 1;
   function size() {
     VW = innerWidth; VH = innerHeight; DPR = Math.min(devicePixelRatio || 1, 2);
-    bg.width = Math.round(VW / 2); bg.height = Math.round(VH / 2);
-    fc.width = VW * DPR; fc.height = VH * DPR; fx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    bg.width = Math.round(VW / 4); bg.height = Math.round(VH / 4);
+    FX = Math.min(DPR, 1.5); fc.width = VW * FX; fc.height = VH * FX; fx.setTransform(FX, 0, 0, FX, 0, 0);
     routes.forEach(layout);
   }
   function glow(c, x, y, r, rgb, a) { if (r <= 0 || a <= 0) return; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
@@ -1015,7 +1015,7 @@ const FX = (() => {
   const MSGS = [["Noa", "Running 10 min late"], ["Studio", "Invoice attached"], ["Mom", "Call me when you can"], ["Dan", "Can we move to 4pm?"], ["Client", "Approved, go ahead"], ["Yoni", "Photo"], ["Team", "Standup moved to 10"], ["Maya", "Sent the contract"], ["Eli", "See you tomorrow"], ["Lior", "Voice message 0:24"], ["Courier", "Package at the door"], ["Gal", "Thanks!"], ["Office", "Keys are at reception"], ["Ronit", "Lunch at 1?"], ["Avi", "Check your email"], ["Tamar", "Love it"], ["Family", "Dinner Friday?"], ["Shir", "On it"], ["Nir", "Sending now"], ["Roni", "Got it, thanks"]];
   function playIntro() {
     const el = document.createElement("div"); el.id = "intro"; el.setAttribute("aria-hidden", "true");
-    el.innerHTML = `<div class="flash"></div><div class="ttl"><div class="word">${[..."Forwardist"].map(c => `<span>${c}</span>`).join("")}</div><div class="sub">New WhatsApp messages on this Mac, <b>straight to your assistant's inbox.</b></div></div>`;
+    el.innerHTML = `<div class="flash"></div><div class="ttl"><div class="word">${[..."Forwardist"].map(c => `<span>${c}</span>`).join("")}</div><div class="sub">New messages on this Mac, <b>straight to your assistant's inbox.</b></div></div>`;
     const bubs = MSGS.map((m, i) => { const me = i % 5 === 3, d = document.createElement("div"); d.className = "bub" + (me ? " me" : ""); d.innerHTML = (me ? "" : `<small>${esc(m[0])}</small>`) + esc(m[1]); el.appendChild(d);
       return {d, a0: R() * Math.PI * 2, r0: L(.42, .72, R()), z: L(.55, 1.3, R()), t0: .1 + i * .065 + R() * .12, dur: L(1.3, 1.7, R()), spin: L(1.6, 2.6, R())}; });
     document.body.appendChild(el);
@@ -1062,12 +1062,12 @@ const FX = (() => {
   }
 
   const now = () => performance.now() / 1000;
-  let last = 0;
+  let last = 0, lastR = 0;
   function frame(ms) {
     const t = ms / 1000;
     if (!document.hidden) {
-      if (t - last > 1 / 30) { drawBg(t); last = t; }
-      routes.forEach(r => drawRoute(r, t));
+      if (t - last > 1 / 15) { drawBg(t); last = t; }
+      if (t - lastR > 1 / 30) { routes.forEach(r => drawRoute(r, t)); lastR = t; }
       if (intro || trace || parts.length || sparks.length) drawOverlay(t); else if (fx._dirty !== false) { fx.clearRect(0, 0, VW, VH); fx._dirty = false; }
       if (intro) { fx._dirty = true; drawIntro(t); }
       if (trace || parts.length || sparks.length) fx._dirty = true;
