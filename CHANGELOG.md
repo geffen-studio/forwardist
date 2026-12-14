@@ -6,6 +6,7 @@
 - The app no longer writes cache files inside itself on first launch, which broke its signature.
 - Clear message if installing fails, with a link to the .dmg.
 - Updating closes an open copy first.
+- The reader is installed as **Forwardist Reader**, so that is the name you see in Full Disk Access. It is still the open-source wacrawl, credited in THIRD-PARTY-NOTICES.md, and its licence is saved next to it. If you set up an earlier version, turn on Full Disk Access for Forwardist Reader once, and you can remove the old entry.
 
 ## 1.0.1
 

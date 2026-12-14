@@ -2,7 +2,7 @@
 
 Forwardist runs entirely on your Mac. It has no server, no account and no analytics.
 
-**What it reads:** new WhatsApp messages on this Mac, through the read-only reader wacrawl.
+**What it reads:** new WhatsApp messages on this Mac, through Forwardist Reader, which only reads.
 
 **What it sends:** emails with the text of new messages, from your own Gmail to the one address you choose. Photos, videos, voice messages, files and status updates are not sent. By default, verification codes and card numbers are replaced with a short note first.
 

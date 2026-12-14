@@ -32,9 +32,9 @@ Used in the setup window. Copyright 2020 The Archivo Project Authors, under the 
 
 ## Downloaded during setup (not shipped)
 
-### wacrawl
+### Forwardist Reader (wacrawl)
 
-[wacrawl](https://github.com/openclaw/wacrawl) reads new messages from WhatsApp for Mac's local database. Forwardist downloads it from its own GitHub release during setup, pinned to one version, checked against a SHA-256 and its developer's signature. It is under the MIT licence and is not part of this repository or the app download.
+Forwardist Reader is [wacrawl](https://github.com/openclaw/wacrawl), an open-source tool that reads new messages from WhatsApp for Mac's local database. Forwardist downloads it from wacrawl's own GitHub release during setup, pinned to one version and checked against a SHA-256 and its developer's signature, and installs it on your Mac under the name Forwardist Reader. Its MIT licence is saved next to it, in `~/Library/Forwardist/licenses/reader-LICENSE.txt`. It is not part of this repository or the app download.
 
 ## The launch film (`docs/media/launch-film.mp4`)
 

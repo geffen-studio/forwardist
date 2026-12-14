@@ -47,10 +47,10 @@ Verification codes and card numbers are replaced with a short note before anythi
 ## How it works
 
 ```
-WhatsApp for Mac ──read──▶ wacrawl (read-only) ──▶ Forwardist ──Gmail──▶ your assistant's inbox
+WhatsApp for Mac ──read──▶ Forwardist Reader ──▶ Forwardist ──Gmail──▶ your assistant's inbox
 ```
 
-- **[wacrawl](https://github.com/openclaw/wacrawl)**, a small open-source reader, copies new messages from the database WhatsApp for Mac already keeps on your disk. It can't send or change anything. Neither it nor Forwardist signs in to your WhatsApp account or talks to WhatsApp's servers. It needs Full Disk Access, which the setup walks you through. Its download is pinned to one version and checked against a SHA-256 and its developer signature.
+- **Forwardist Reader**, a small open-source reader ([credited here](THIRD-PARTY-NOTICES.md)), copies new messages from the database WhatsApp for Mac already keeps on your disk. It can't send or change anything. Neither it nor Forwardist signs in to your WhatsApp account or talks to WhatsApp's servers. It needs Full Disk Access, which the setup walks you through. Its download is pinned to one version and checked against a SHA-256 and its developer signature.
 - **Forwardist** batches new messages and sends them from your Gmail over an encrypted connection. Your Gmail app password is kept in your Mac's Keychain, never in a file.
 - Two background tasks run while your Mac is awake. When it sleeps, messages wait and go out after it wakes.
 

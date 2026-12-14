@@ -1,4 +1,4 @@
-"""Tests: fake wacrawl-style archive + fake SMTP. No real WhatsApp data. Run: python3 -m unittest -v"""
+"""Tests: fake reader archive + fake SMTP. No real WhatsApp data. Run: python3 -m unittest -v"""
 import io, os, shutil, smtplib, sqlite3, tempfile, time, unittest, email, datetime as dt
 from email import policy
 import relay
@@ -39,7 +39,7 @@ class Base(unittest.TestCase):
         self.set_sync(NOW - 60)
         self.a.execute("insert into sync_state values('merge_source_store_identity','store-A')")
         self.alerts = []
-        self.cfg = dict(relay.DEFAULTS, account="sender@gmail.com", dest=DEST, archive=self.arc_path, wacrawl=None,
+        self.cfg = dict(relay.DEFAULTS, account="sender@gmail.com", dest=DEST, archive=self.arc_path, reader=None,
                         ledger=os.path.join(self.d, "l.db"), idle_flush_s=0, max_hold_s=0, digest_interval_s=0, log=os.path.join(self.d, "log", "r.log"))
         self.clock = [NOW]
     def tearDown(self): shutil.rmtree(self.d, ignore_errors=True)

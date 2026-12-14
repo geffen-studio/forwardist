@@ -2,7 +2,7 @@
 """WhatsApp Desktop -> email relay (read-only). Reads the wacrawl archive, never WhatsApp's own files.
 
 Privilege split: only the signed wacrawl binary (launchd job "import") holds Full Disk Access.
-This script reads its own wacrawl archive (BASE/archive/wacrawl.db) (plain file, no special permission) and refuses to send
+This script reads its own copy of the archive (BASE/archive/messages.db) (plain file, no special permission) and refuses to send
 unless the archive was refreshed recently. Stdlib only, Python 3.9+.
 """
 import argparse, contextlib, datetime as dt, fcntl, getpass, hashlib, json, os, plistlib, re, signal
@@ -10,7 +10,7 @@ import smtplib, sqlite3, ssl, subprocess, sys, time, uuid
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from email.message import EmailMessage
 
-WACRAWL_VERSION = "0.4.1"                   # tested/pinned; see README "Upgrading"
+READER_VERSION = "0.4.1"                   # tested/pinned; see README "Upgrading"
 KEYCHAIN_SERVICE = "forwardist-smtp"
 HOME = os.path.expanduser("~")
 BASE = os.environ.get("FORWARDIST_HOME") or os.path.join(HOME, "Library", "Forwardist")
@@ -21,9 +21,9 @@ DEFAULTS = {
     "dest": None,                                        # the only permitted recipient, chosen at `init`
     "scope": ["dm", "group"],
     "backfill_days": 7,                                  # 0 = start from now
-    "archive": os.path.join(BASE, "archive", "wacrawl.db"),   # own archive, never ~/.wacrawl
+    "archive": os.path.join(BASE, "archive", "messages.db"),   # own archive, never the reader's default folder
     "ledger": os.path.join(BASE, "ledger.db"),
-    "wacrawl": os.path.join(BASE, "bin", "wacrawl"),
+    "reader": os.path.join(BASE, "bin", "Forwardist Reader"),   # wacrawl, installed under our name
     "log": os.path.join(BASE, "logs", "relay.log"),
     "max_sync_age_s": 40 * 60,
     "max_import_runtime_s": 20 * 60,
@@ -594,24 +594,24 @@ class Relay:
             raise RelayError("implausible", "archive message count dropped %d -> %d" % (prior, cur))
         return ident, cur
 
-    def check_wacrawl(self):
-        w = self.cfg.get("wacrawl")
+    def check_reader(self):
+        w = self.cfg.get("reader")
         if not w: return
         r = subprocess.run([w, "--version"], capture_output=True, text=True, timeout=20)
-        if r.returncode != 0 or r.stdout.strip() != WACRAWL_VERSION:
-            raise RelayError("wacrawl-version", "expected wacrawl %s, got %r" % (WACRAWL_VERSION, r.stdout.strip()))
+        if r.returncode != 0 or r.stdout.strip() != READER_VERSION:
+            raise RelayError("reader-version", "expected reader %s, got %r" % (READER_VERSION, r.stdout.strip()))
         if sys.platform == "darwin":
             c = subprocess.run(["/usr/bin/codesign", "-dv", w], capture_output=True, text=True)
             if "TeamIdentifier=FWJYW4S8P8" not in c.stderr:
-                raise RelayError("wacrawl-signature", "wacrawl binary is not the expected signed release")
+                raise RelayError("reader-signature", "the reader is not the expected signed release")
 
     def import_running(self):
-        r = subprocess.run(["/usr/bin/pgrep", "-f", re.escape(self.cfg["wacrawl"])], capture_output=True, text=True)
+        r = subprocess.run(["/usr/bin/pgrep", "-f", re.escape(self.cfg["reader"])], capture_output=True, text=True)
         return bool(r.stdout.split())
 
     def watchdog_import(self):
         """Kill a wacrawl import stuck on a TCC prompt/hang; launchd relaunches it next interval."""
-        r = subprocess.run(["/usr/bin/pgrep", "-f", re.escape(self.cfg["wacrawl"])], capture_output=True, text=True)
+        r = subprocess.run(["/usr/bin/pgrep", "-f", re.escape(self.cfg["reader"])], capture_output=True, text=True)
         for pid in r.stdout.split():
             e = subprocess.run(["/bin/ps", "-o", "etime=", "-p", pid], capture_output=True, text=True).stdout.strip()
             parts = [int(x) for x in re.split(r"[-:]", e) if x.isdigit()]
@@ -622,7 +622,7 @@ class Relay:
                 self.ledger.set_meta("hang_kills", n)
                 self.log("import ran %d min; killed (%d in a row); launchd retries next interval" % (secs // 60, n))
                 if n >= self.cfg["hang_alert_after"]:
-                    raise RelayError("import-hang", "wacrawl import hung and was killed %d times in a row" % n)
+                    raise RelayError("import-hang", "the reader's import hung and was killed %d times in a row" % n)
 
     # -- main entry --
     def run(self, dry=False, reveal=False, out=sys.stdout, preview_days=None):
@@ -644,12 +644,12 @@ class Relay:
         cfg, led = self.cfg, self.ledger
         if not dry and not (cfg["account"] and cfg.get("dest")):
             raise RelayError("config", "no sender/destination chosen (run: relay.py init --account ... --dest ...)")
-        if cfg.get("wacrawl"):
+        if cfg.get("reader"):
             self.watchdog_import()
             if self.import_running():
                 # Observed: opening the live archive while wacrawl imports stalls the import (busy loop). Never touch it then.
-                self.log("wacrawl import in progress; skipping this run"); return 0
-        self.check_wacrawl()
+                self.log("reader import in progress; skipping this run"); return 0
+        self.check_reader()
         arc = Archive(cfg["archive"])
         stale = None
         try:
@@ -764,12 +764,12 @@ def status_dict(r):
          "enabled": led.meta("enabled") == "1", "batches": {st: n for st, n in led.db.execute("select state, count(*) from batches group by 1")},
          "last_run_ok": int(led.meta("last_run_ok")) if led.meta("last_run_ok") else None,
          "last_error": led.meta("last_error"), "archive_last_import": None, "archive_error": None,
-         "wacrawl_present": bool(cfg.get("wacrawl")) and os.path.exists(cfg["wacrawl"]), "agents": {}, "keychain": False}
+         "reader_present": bool(cfg.get("reader")) and os.path.exists(cfg["reader"]), "agents": {}, "keychain": False}
     d["advanced"] = {"hide_codes": bool(cfg.get("redact_sensitive", True)), "groups": "group" in (cfg.get("scope") or []),
                      "keep_sent_days": int(cfg.get("keep_sent_days") or 0)}
     d["recent"] = [{"t": r_["t"], "n": r_["n_items"], "state": r_["state"]} for r_ in led.db.execute(
         "select coalesce(sent_at, created_at) as t, n_items, state from batches order by t desc limit 6")]
-    d["import_running"] = bool(cfg.get("wacrawl")) and sys.platform == "darwin" and r.import_running()
+    d["import_running"] = bool(cfg.get("reader")) and sys.platform == "darwin" and r.import_running()
     if not d["import_running"]:   # never open the live archive while wacrawl imports (stalls the import)
         try:
             d["archive_last_import"] = Archive(cfg["archive"]).state("last_import_at")
@@ -884,7 +884,7 @@ def status(r):
 def install(cfg):
     la = os.path.join(HOME, "Library", "LaunchAgents"); os.makedirs(la, exist_ok=True)
     logd = os.path.join(BASE, "logs"); os.makedirs(logd, mode=0o700, exist_ok=True)
-    specs = {AGENTS[0]: ([cfg["wacrawl"], "--json", "--db", cfg["archive"], "import"], cfg["import_interval_s"], os.path.join(logd, "import.log")),
+    specs = {AGENTS[0]: ([cfg["reader"], "--json", "--db", cfg["archive"], "import"], cfg["import_interval_s"], os.path.join(logd, "import.log")),
              AGENTS[1]: ([sys.executable or "/usr/bin/python3", SELF, "run"], cfg["send_interval_s"], os.path.join(logd, "send.log"))}
     for label, (args, iv, log) in specs.items():
         path = os.path.join(la, label + ".plist")
@@ -900,7 +900,7 @@ def uninstall(cfg, purge):
     for label in AGENTS:
         subprocess.run(["/bin/launchctl", "bootout", "gui/%d/%s" % (os.getuid(), label)], capture_output=True)
         with contextlib.suppress(FileNotFoundError): os.remove(os.path.join(la, label + ".plist"))
-    print("launchd agents removed. Manually: System Settings > Privacy & Security > Full Disk Access: remove 'wacrawl'.")
+    print("launchd agents removed. Manually: System Settings > Privacy & Security > Full Disk Access: remove 'Forwardist Reader'.")
     if purge:
         if cfg["account"]:
             subprocess.run(["/usr/bin/security", "delete-generic-password", "-s", KEYCHAIN_SERVICE, "-a", cfg["account"]])

@@ -11,13 +11,14 @@ RES = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser("~")
 BASE = os.path.join(HOME, "Library", "Forwardist")
 RELAY = os.path.join(BASE, "relay.py")
-WACRAWL = os.path.join(BASE, "bin", "wacrawl")
+READER = os.path.join(BASE, "bin", "Forwardist Reader")   # the open-source reader, installed under our name; credited in THIRD-PARTY-NOTICES.md
+READER_LICENSE = os.path.join(BASE, "licenses", "reader-LICENSE.txt")
 LOGS = os.path.join(BASE, "logs")
-ARCHIVE = os.path.join(BASE, "archive", "wacrawl.db")
+ARCHIVE = os.path.join(BASE, "archive", "messages.db")
 # Python for the background tasks: our own copy in ~/Library/Forwardist once installed,
 # otherwise the one running this page (the Python bundled inside the app, or the system one).
 PY = sys.executable or "/usr/bin/python3"
-WACRAWL_VERSION = "0.4.1"
+READER_VERSION = "0.4.1"
 TEAM_ID = "FWJYW4S8P8"
 ASSETS = {  # pinned release assets + sha256 (from the release's checksums.txt)
     "arm64": ("darwin_arm64", "3df2c57e8e95ef2c05bb47e43911f192703f20d7b07c59438554d73fe2aaaaaa"),
@@ -58,7 +59,7 @@ def err_text(out, err):
 def install_engine():
     """Copy the bundled relay.py into ~/Library/Forwardist (only if it changed)."""
     if MOCK: return
-    for d in (BASE, LOGS, os.path.dirname(WACRAWL), os.path.dirname(ARCHIVE)):
+    for d in (BASE, LOGS, os.path.dirname(READER), os.path.dirname(ARCHIVE)):
         os.makedirs(d, mode=0o700, exist_ok=True)
     src = os.path.join(RES, "engine", "relay.py")
     if not os.path.exists(RELAY) or open(src, "rb").read() != open(RELAY, "rb").read():
@@ -83,11 +84,11 @@ def install_python():
         shutil.rmtree(dest, ignore_errors=True); os.replace(tmp, dest)
     PY = os.path.join(dest, "bin", "python3")
 
-def wacrawl_ok():
-    if not os.path.exists(WACRAWL): return False
-    c, out, _ = sh([WACRAWL, "--version"], timeout=20)
-    if c != 0 or out != WACRAWL_VERSION: return False
-    c, _, err = sh(["/usr/bin/codesign", "-dv", WACRAWL], timeout=20)
+def reader_ok():
+    if not os.path.exists(READER): return False
+    c, out, _ = sh([READER, "--version"], timeout=20)
+    if c != 0 or out != READER_VERSION: return False
+    c, _, err = sh(["/usr/bin/codesign", "-dv", READER], timeout=20)
     return ("TeamIdentifier=%s" % TEAM_ID) in err
 
 _FV = []
@@ -109,7 +110,7 @@ def launchd_job():
 
 
 # ---------- state ----------
-MOCK_STATE = {"wacrawl": False, "imported": False, "initialized": False, "keychain": False, "enabled": False, "agents": False,
+MOCK_STATE = {"reader": False, "imported": False, "initialized": False, "keychain": False, "enabled": False, "agents": False,
               "account": None, "dest": None, "test_sent": False, "test_confirmed": False, "test_skipped": False, "last_error": None, "whatsapp": True,
               "hide_codes": True, "groups": True, "keep_sent_days": 90, "filevault": "off"}
 
@@ -122,7 +123,7 @@ def state():
          "python": platform.python_version(), "job": dict(JOB)}
     if MOCK:
         m = MOCK_STATE
-        s.update(wacrawl=m["wacrawl"], status={"account": m["account"], "dest": m["dest"], "initialized": m["initialized"],
+        s.update(reader=m["reader"], status={"account": m["account"], "dest": m["dest"], "initialized": m["initialized"],
                  "enabled": m["enabled"], "keychain": m["keychain"], "agents": {"import": m["agents"], "send": m["agents"]},
                  "batches": {"sent": 12, "pending": 1} if m["enabled"] else {}, "last_run_ok": int(time.time()) - 120 if m["enabled"] else None,
                  "last_error": m["last_error"], "archive_last_import": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 300)) if m["imported"] else None,
@@ -131,7 +132,7 @@ def state():
                  test_sent=m["test_sent"], test_confirmed=m["test_confirmed"], test_skipped=m["test_skipped"], filevault=m["filevault"])
         s["status"]["advanced"] = {"hide_codes": m["hide_codes"], "groups": m["groups"], "keep_sent_days": m["keep_sent_days"]}
         return s
-    s["wacrawl"] = wacrawl_ok()
+    s["reader"] = reader_ok()
     c, out, err = relay("status", "--json", timeout=60)
     try:
         s["status"] = json.loads(out.splitlines()[-1]) if c == 0 and out else {"error": err_text(out, err)}
@@ -162,26 +163,31 @@ def start_job(name, fn, *a):
     threading.Thread(target=run, daemon=True).start()
     return True
 
-def job_install_wacrawl():
-    if MOCK: time.sleep(2); MOCK_STATE["wacrawl"] = True; return True, "installed"
+def job_install_reader():
+    if MOCK: time.sleep(2); MOCK_STATE["reader"] = True; return True, "installed"
     arch = platform.machine()
     if arch not in ASSETS: return False, "unsupported Mac type: %s" % arch
     asset, sha = ASSETS[arch]
     with tempfile.TemporaryDirectory() as td:
         tgz = os.path.join(td, "w.tgz")
-        c, _, err = sh(["/usr/bin/curl", "-fsSL", "--max-time", "300", "-o", tgz, URL.format(v=WACRAWL_VERSION, a=asset)], timeout=320)
+        c, _, err = sh(["/usr/bin/curl", "-fsSL", "--max-time", "300", "-o", tgz, URL.format(v=READER_VERSION, a=asset)], timeout=320)
         if c != 0: return False, "download failed (internet?): %s" % err[:200]
         if hashlib.sha256(open(tgz, "rb").read()).hexdigest() != sha:
             return False, "downloaded file does not match the pinned checksum; not installed"
         with tarfile.open(tgz) as t:
             m = next((m for m in t.getmembers() if os.path.basename(m.name) == "wacrawl" and m.isfile()), None)
-            if not m: return False, "wacrawl not found in the download"
+            if not m: return False, "the reader was not found in the download"
             data = t.extractfile(m).read()
-    os.makedirs(os.path.dirname(WACRAWL), mode=0o700, exist_ok=True)
-    tmp = WACRAWL + ".tmp"
+            lic = next((m for m in t.getmembers() if os.path.basename(m.name) == "LICENSE" and m.isfile()), None)
+            lic_text = t.extractfile(lic).read() if lic else b""
+    os.makedirs(os.path.dirname(READER), mode=0o700, exist_ok=True)
+    if lic_text:   # MIT: its licence travels with every copy
+        os.makedirs(os.path.dirname(READER_LICENSE), mode=0o700, exist_ok=True)
+        with open(READER_LICENSE, "wb") as f: f.write(lic_text)
+    tmp = READER + ".tmp"
     with open(tmp, "wb") as f: f.write(data)
-    os.chmod(tmp, 0o755); os.replace(tmp, WACRAWL)   # same path every time keeps the Full Disk Access grant
-    return (True, "installed") if wacrawl_ok() else (False, "installed file failed the version/signature check")
+    os.chmod(tmp, 0o755); os.replace(tmp, READER)   # same path every time keeps the Full Disk Access grant
+    return (True, "installed") if reader_ok() else (False, "installed file failed the version/signature check")
 
 def job_import():
     if MOCK: time.sleep(4); MOCK_STATE["imported"] = True; return True, "imported"
@@ -190,7 +196,7 @@ def job_import():
     with open(out, "w"): pass
     os.chmod(out, 0o600)
     # launchd (not this app) must be the process macOS asks about, exactly like the scheduled job later
-    c, _, err = sh(["/bin/launchctl", "submit", "-l", SETUP_LABEL, "-o", out, "-e", out, "--", WACRAWL, "--json", "--db", ARCHIVE, "import"])
+    c, _, err = sh(["/bin/launchctl", "submit", "-l", SETUP_LABEL, "-o", out, "-e", out, "--", READER, "--json", "--db", ARCHIVE, "import"])
     if c != 0: return False, "could not start the import: %s" % err[:200]
     time.sleep(2)
     deadline = time.time() + 20 * 60
@@ -202,13 +208,13 @@ def job_import():
                 code = last; break
             time.sleep(2)
         else:
-            return False, "the first read is taking more than 20 minutes; Full Disk Access is probably not on for wacrawl"
+            return False, "the first read is taking more than 20 minutes; Full Disk Access is probably not on for Forwardist Reader"
     finally:
         sh(["/bin/launchctl", "remove", SETUP_LABEL])
     if code not in ("0", 0):
         tail = open(out, errors="replace").read()[-400:]
         hint = "not permitted" in tail.lower() or "permission" in tail.lower()
-        return False, ("macOS blocked access — turn on Full Disk Access for wacrawl and try again" if hint
+        return False, ("macOS blocked access — turn on Full Disk Access for Forwardist Reader and try again" if hint
                        else "import failed (exit %s): %s" % (code, tail.strip()[-200:]))
     return True, "imported"
 
@@ -247,7 +253,7 @@ def job_simple(*args):
         time.sleep(1)
         if args[0] == "disable": MOCK_STATE["enabled"] = False
         if args[0] == "enable": MOCK_STATE["enabled"] = True
-        if args[0] == "uninstall": MOCK_STATE.update(enabled=False, agents=False, initialized=False, keychain=False, imported=False, test_sent=False, test_confirmed=False, wacrawl=False)
+        if args[0] == "uninstall": MOCK_STATE.update(enabled=False, agents=False, initialized=False, keychain=False, imported=False, test_sent=False, test_confirmed=False, reader=False)
         if args[0] == "ack-source": MOCK_STATE["last_error"] = None
         return True, "done"
     c, out, err = relay(*args, timeout=180)
@@ -297,13 +303,13 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == "/api/state": res = state()
         elif p == "/api/ping": pass
         elif p == "/api/job": res = dict(JOB)
-        elif p == "/api/install-wacrawl": res["started"] = start_job("wacrawl", job_install_wacrawl)
+        elif p == "/api/install-reader": res["started"] = start_job("reader", job_install_reader)
         elif p == "/api/open-fda":
             if not MOCK:
                 what = body.get("what") or "both"
                 if what in ("settings", "both"): sh(["/usr/bin/open", FDA_PANE])
                 if what == "both": time.sleep(1)
-                if what in ("reader", "both"): sh(["/usr/bin/open", "-R", WACRAWL])
+                if what in ("reader", "both"): sh(["/usr/bin/open", "-R", READER])
         elif p == "/api/import": res["started"] = start_job("import", job_import)
         elif p == "/api/save":
             acct, dest = (body.get("account") or "").strip(), (body.get("dest") or "").strip()
