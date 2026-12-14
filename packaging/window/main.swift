@@ -17,7 +17,6 @@ func pageURL() -> URL {
 }
 let url = pageURL()
 
-@MainActor
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
     var window: NSWindow!
     var web: WKWebView!
@@ -88,6 +87,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
 
     // The page is ours; anything else (Google, help pages, GitHub) opens in the default browser.
+    @MainActor
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         if let u = action.request.url, u.host == "127.0.0.1", u.port == url.port { return .allow }
         if let u = action.request.url, ["http", "https", "mailto"].contains(u.scheme ?? "") { NSWorkspace.shared.open(u) }
