@@ -10,7 +10,6 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Forwardist opens in its own window instead of a browser tab.
 - Calmer setup: the Mac check ticks item by item, every step ends on a clear "done" before you continue, nothing starts until you click, and Full Disk Access is one move (Settings and the folder open together).
 - Coming back from Settings checks access by itself and shows a clear result; the first read has its own screen.
-- Forwardist Reader has a friendly icon in Finder and in Settings.
 - Testers can install a pre-release with the one-line command by giving its version and checksum.
 
 ## 1.0.3

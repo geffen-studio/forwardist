@@ -197,17 +197,7 @@ def job_install_reader():
     with open(tmp, "wb") as f: f.write(data)
     os.chmod(tmp, 0o755); os.replace(tmp, READER)   # same path every time keeps the Full Disk Access grant
     if not reader_ok(): return False, "installed file failed the version/signature check"
-    set_reader_icon()
     return True, "installed"
-
-ICON_JS = 'function run(a){ObjC.import("AppKit");var i=$.NSImage.alloc.initWithContentsOfFile(a[0]);return $.NSWorkspace.sharedWorkspace.setIconForFileOptions(i,a[1],0)}'
-
-def set_reader_icon():
-    """A friendly icon for the reader in Finder and in the Full Disk Access list. Cosmetic only:
-    it lives in the file's Finder info, not in the program, so the signature is untouched."""
-    png = os.path.join(RES, "reader-icon.png")
-    if os.path.exists(png) and os.path.exists(READER):
-        sh(["/usr/bin/osascript", "-l", "JavaScript", "-e", ICON_JS, png, READER], timeout=20)
 
 def job_import():
     if MOCK:
