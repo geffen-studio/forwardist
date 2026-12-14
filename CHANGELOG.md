@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+
+- Fixed: setup could stay on "Reading WhatsApp for the first time" after the read had finished (seen on macOS 27), and then wrongly say the switch wasn't on.
+
 ## 1.0.2
 
 - The one-line installer works with the bash that ships with macOS (1.0.1's failed with "unbound variable").

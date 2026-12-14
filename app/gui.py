@@ -198,25 +198,27 @@ def job_import():
     # launchd (not this app) must be the process macOS asks about, exactly like the scheduled job later
     c, _, err = sh(["/bin/launchctl", "submit", "-l", SETUP_LABEL, "-o", out, "-e", out, "--", READER, "--json", "--db", ARCHIVE, "import"])
     if c != 0: return False, "could not start the import: %s" % err[:200]
-    time.sleep(2)
+    # Done = the reader printed its summary. launchd keeps a submitted job alive and starts it
+    # again after it exits, so the job's own state can't tell us it finished (seen on macOS 27).
     deadline = time.time() + 20 * 60
-    code = None
     try:
         while time.time() < deadline:
+            time.sleep(1)
+            text = open(out, errors="replace").read()
+            low = text.lower()
+            if "not permitted" in low or "permission denied" in low:
+                return False, "macOS blocked access \u2014 make sure Forwardist Reader is in the Full Disk Access list and switched on, then try again"
+            if '"finished_at"' in text:
+                return True, "imported"
             present, pid, last = launchd_job()
-            if not present or pid is None:
-                code = last; break
-            time.sleep(2)
-        else:
-            return False, "the first read is taking more than 20 minutes; Full Disk Access is probably not on for Forwardist Reader"
+            if not present:
+                return False, "the first read stopped unexpectedly: %s" % text.strip()[-200:]
+            if pid is None and last not in (None, "0", 0):
+                return False, "the first read failed (exit %s): %s" % (last, text.strip()[-200:])
+        return False, "the first read is taking longer than expected. Keep WhatsApp open and try again"
     finally:
         sh(["/bin/launchctl", "remove", SETUP_LABEL])
-    if code not in ("0", 0):
-        tail = open(out, errors="replace").read()[-400:]
-        hint = "not permitted" in tail.lower() or "permission" in tail.lower()
-        return False, ("macOS blocked access — turn on Full Disk Access for Forwardist Reader and try again" if hint
-                       else "import failed (exit %s): %s" % (code, tail.strip()[-200:]))
-    return True, "imported"
+
 
 def job_save(account, dest, password, days):
     if MOCK:
