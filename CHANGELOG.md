@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+- Connect Gmail with **Sign in with Google** instead of an app password. Forwardist asks only for permission to send email; it can't read, change or delete your email. No 2-Step Verification or 16-letter password needed.
+- Emails are sent through the Gmail API. Setups that already use an app password keep working.
+- Removing Forwardist also asks Google to remove its permission.
+
 ## 1.0.3
 
 - Fixed: setup could stay on "Reading WhatsApp for the first time" after the read had finished (seen on macOS 27), and then wrongly say the switch wasn't on.

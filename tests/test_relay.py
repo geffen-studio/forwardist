@@ -402,3 +402,43 @@ class AdvancedTests(Base):
         self.msg("a"); self.msg("b", jid="g@g.us", sender="2@s.whatsapp.net", text="group talk", ts=NOW - 90)
         r = self.init(); self.go(r); b = "\n".join(self.bodies())
         self.assertIn("id=a", b); self.assertNotIn("group talk", b)
+
+
+class TestGoogleSending(Base):
+    """The same queue, through the Gmail API with the send-only permission."""
+    def google(self, send_status=200, token_status=200):
+        posted = []
+        def post(url, data=None, headers=None, timeout=30):
+            if url == relay.GOOGLE_TOKEN_URL:
+                return (token_status, {"access_token": "ya29.t"} if token_status == 200 else {"error": "invalid_grant"})
+            import base64, json as _j
+            posted.append(email.message_from_bytes(base64.urlsafe_b64decode(_j.loads(data)["raw"]), policy=policy.default))
+            return send_status, ({"id": "m%d" % len(posted)} if send_status == 200 else {})
+        self.cfg["auth"] = "google"
+        r = Relay(self.cfg, get_password=lambda a: "1//refresh", smtp_factory=lambda cfg: relay.GmailApi(cfg, post=post),
+                  notify=lambda t, m: self.alerts.append(m), now=lambda: self.clock[0])
+        return r, posted
+
+    def test_sends_and_marks_sent(self):
+        self.chat("1@s.whatsapp.net"); self.msg("e1", text="hello via api")
+        r, posted = self.google(); self.init(r=r)
+        self.assertEqual(self.go(r), 0)
+        self.assertEqual(len(posted), 1); self.assertEqual(posted[0]["To"], DEST)
+        self.assertIn("hello via api", posted[0].get_content())
+        row = r.ledger.db.execute("select state, smtp_response from batches").fetchone()
+        self.assertEqual(row["state"], "sent"); self.assertIn("gmail-api id=m1", row["smtp_response"])
+
+    def test_removed_permission_keeps_messages_queued(self):
+        self.chat("1@s.whatsapp.net"); self.msg("e1")
+        r, posted = self.google(token_status=400); self.init(r=r)
+        self.go(r)
+        self.assertEqual(posted, [])
+        self.assertEqual(r.ledger.db.execute("select state from batches").fetchone()[0], "pending")
+        self.assertTrue(r.ledger.meta("last_error").startswith("auth|"))
+
+    def test_rate_limited_is_retried_later(self):
+        self.chat("1@s.whatsapp.net"); self.msg("e1")
+        r, posted = self.google(send_status=429); self.init(r=r)
+        self.go(r)
+        self.assertEqual(r.ledger.db.execute("select state from batches").fetchone()[0], "pending")
+        self.assertTrue(r.ledger.meta("last_error").startswith("smtp|"))

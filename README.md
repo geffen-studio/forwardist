@@ -32,7 +32,7 @@ Setup then takes about five minutes, one step at a time.
 
 - A Mac with macOS 13 or newer, Apple silicon or Intel
 - WhatsApp for Mac, signed in
-- A Gmail address with 2-Step Verification on (Forwardist sends from your own Gmail)
+- A Gmail address (Forwardist sends from your own Gmail)
 - Your assistant's email address
 
 ## What gets forwarded
@@ -51,7 +51,7 @@ WhatsApp for Mac ──read──▶ Forwardist Reader ──▶ Forwardist ─�
 ```
 
 - **Forwardist Reader**, a small open-source reader ([credited here](THIRD-PARTY-NOTICES.md)), copies new messages from the database WhatsApp for Mac already keeps on your disk. It can't send or change anything. Neither it nor Forwardist signs in to your WhatsApp account or talks to WhatsApp's servers. It needs Full Disk Access, which the setup walks you through. Its download is pinned to one version and checked against a SHA-256 and its developer signature.
-- **Forwardist** batches new messages and sends them from your Gmail over an encrypted connection. Your Gmail app password is kept in your Mac's Keychain, never in a file.
+- **Forwardist** batches new messages and sends them from your Gmail over an encrypted connection. You connect Gmail with Google's own sign-in, which gives Forwardist permission to send email only: it can't read, change or delete your email. The sign-in is kept in your Mac's Keychain, never in a file.
 - Two background tasks run while your Mac is awake. When it sleeps, messages wait and go out after it wakes.
 
 <p align="center"><img src="docs/media/status.png" alt="The status screen: messages travelling from WhatsApp to Gmail to the assistant" width="760"></p>
@@ -62,17 +62,17 @@ Everything happens on your Mac. Forwardist has no server and collects nothing. T
 
 ## Questions
 
-**How do I update?** Run the install command again, or download the new `.dmg` from the [latest release](https://github.com/geffen-studio/forwardist/releases). Your settings, the saved app password and the reader's Full Disk Access stay as they are.
+**How do I update?** Run the install command again, or download the new `.dmg` from the [latest release](https://github.com/geffen-studio/forwardist/releases). Your settings, your Google sign-in and the reader's Full Disk Access stay as they are.
 
 **What if my Mac is asleep or off?** Nothing is lost. New messages wait and go out after it wakes.
 
-**Does it work with Google Workspace accounts?** Only if the workspace allows app passwords. Some organisations turn them off.
+**Does it work with Google Workspace accounts?** Yes, unless the workspace's admin blocks apps from sending email for you.
 
 **Something isn't working.** Open an [issue](https://github.com/geffen-studio/forwardist/issues/new/choose). Please don't paste messages, email addresses or passwords.
 
 ## Remove it
 
-Open Forwardist and choose **Remove Forwardist from this Mac**. It stops the background tasks and deletes its folder, the saved app password and the reader. WhatsApp itself isn't touched, and emails already sent stay sent.
+Open Forwardist and choose **Remove Forwardist from this Mac**. It stops the background tasks and deletes its folder, your Google sign-in and the reader. WhatsApp itself isn't touched, and emails already sent stay sent.
 
 ## Security
 

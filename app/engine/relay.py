@@ -6,12 +6,23 @@ This script reads its own copy of the archive (BASE/archive/messages.db) (plain 
 unless the archive was refreshed recently. Stdlib only, Python 3.9+.
 """
 import argparse, contextlib, datetime as dt, fcntl, getpass, hashlib, json, os, plistlib, re, signal
-import smtplib, sqlite3, ssl, subprocess, sys, time, uuid
+import base64, smtplib, sqlite3, ssl, subprocess, sys, time, urllib.error, urllib.request, uuid
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from email.message import EmailMessage
 
 READER_VERSION = "0.4.1"                   # tested/pinned; see README "Upgrading"
-KEYCHAIN_SERVICE = "forwardist-smtp"
+KEYCHAIN_SERVICE = "forwardist-smtp"            # Gmail app password (older setups)
+GOOGLE_SERVICE = "forwardist-google"            # Google sign-in (refresh token), used from 1.1.0
+# Google sign-in for the Forwardist desktop app (Geffen Studio's Google Cloud project).
+# Desktop apps can't keep a client secret private, so Google treats these as public
+# identifiers; PKCE protects each sign-in. See https://developers.google.com/identity/protocols/oauth2/native-app
+GOOGLE_CLIENT_ID = ""
+GOOGLE_CLIENT_SECRET = ""
+GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"   # send only: no reading, no deleting
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
+GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
 HOME = os.path.expanduser("~")
 BASE = os.environ.get("FORWARDIST_HOME") or os.path.join(HOME, "Library", "Forwardist")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -89,11 +100,17 @@ def secure_file(path):
         os.close(os.open(path, os.O_CREAT | os.O_WRONLY, 0o600))
     os.chmod(path, 0o600)
 
-def keychain_password(account):
-    r = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", account, "-w"],
+def uses_google(cfg):
+    return (cfg or {}).get("auth") == "google"
+
+def keychain_password(account, cfg=None):
+    """The saved secret for the sending account: the Google sign-in, or an app password on older setups."""
+    service = GOOGLE_SERVICE if uses_google(cfg) else KEYCHAIN_SERVICE
+    r = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", service, "-a", account, "-w"],
                        capture_output=True, text=True)
     if r.returncode != 0:
-        raise RelayError("auth", "app password not found in Keychain (run: relay.py set-password)")
+        raise RelayError("auth", "Google sign-in not found on this Mac. Sign in again" if uses_google(cfg)
+                         else "app password not found in Keychain (run: relay.py set-password)")
     return r.stdout.strip()
 
 def mac_notify(title, msg):
@@ -101,6 +118,95 @@ def mac_notify(title, msg):
         subprocess.run(["/usr/bin/osascript", "-e",
                         'display notification "%s" with title "%s"' % (msg.replace('"', "'"), title.replace('"', "'"))],
                        timeout=10)
+
+# ---------- Google sign-in + Gmail API (send only) ----------
+def _http(url, data=None, headers=None, timeout=30):
+    """POST/GET over HTTPS. Returns (status, parsed JSON or {}). Network trouble raises OSError."""
+    if isinstance(data, dict): data = urlencode(data).encode()
+    req = urllib.request.Request(url, data=data, headers=headers or {})
+    ctx = ssl.create_default_context(); ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
+            code, body = r.status, r.read()
+    except urllib.error.HTTPError as e:
+        code, body = e.code, e.read()
+    try:
+        return code, json.loads(body or b"{}")
+    except ValueError:
+        return code, {}
+
+def google_auth_url(redirect_uri, state, challenge):
+    """The Google page where the user picks an account and allows Forwardist to send email."""
+    return GOOGLE_AUTH_URL + "?" + urlencode({
+        "client_id": GOOGLE_CLIENT_ID, "redirect_uri": redirect_uri, "response_type": "code",
+        "scope": "openid email " + GMAIL_SEND_SCOPE, "state": state,
+        "code_challenge": challenge, "code_challenge_method": "S256",
+        "access_type": "offline", "prompt": "select_account consent"})
+
+def pkce_pair():
+    verifier = base64.urlsafe_b64encode(os.urandom(48)).rstrip(b"=").decode()
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    return verifier, challenge
+
+def _jwt_claims(token):
+    part = (token or "").split(".")[1] if token and token.count(".") == 2 else ""
+    try:
+        return json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+    except ValueError:
+        return {}
+
+def google_exchange(code, verifier, redirect_uri, post=None):
+    """Swap the one-time code for a refresh token. Returns (email, refresh_token)."""
+    st, j = (post or _http)(GOOGLE_TOKEN_URL, {"code": code, "code_verifier": verifier, "redirect_uri": redirect_uri,
+                                             "client_id": GOOGLE_CLIENT_ID, "client_secret": GOOGLE_CLIENT_SECRET,
+                                             "grant_type": "authorization_code"})
+    if st != 200 or not j.get("refresh_token"):
+        raise RelayError("auth", "Google didn't finish the sign-in. Please try again")
+    if GMAIL_SEND_SCOPE not in (j.get("scope") or "").split():
+        raise RelayError("auth", "send-not-allowed")
+    # The ID token came straight from Google's token endpoint over TLS, so its claims can be read as is (OpenID Connect 3.1.3.7).
+    claims = _jwt_claims(j.get("id_token"))
+    email = claims.get("email") or ""
+    if not EMAIL_RE.match(email) or claims.get("email_verified") is False:
+        raise RelayError("auth", "Google didn't share the email address. Please try again")
+    return email.lower(), j["refresh_token"]
+
+def google_access_token(refresh_token, post=None):
+    st, j = (post or _http)(GOOGLE_TOKEN_URL, {"refresh_token": refresh_token, "grant_type": "refresh_token",
+                                             "client_id": GOOGLE_CLIENT_ID, "client_secret": GOOGLE_CLIENT_SECRET})
+    if st == 200 and j.get("access_token"):
+        return j["access_token"]
+    if st in (400, 401) and j.get("error") in ("invalid_grant", "unauthorized_client", "invalid_client"):
+        raise smtplib.SMTPAuthenticationError(535, b"google sign-in expired or was removed")
+    raise smtplib.SMTPServerDisconnected("google token endpoint answered %s" % st)
+
+def google_revoke(token, post=None):
+    with contextlib.suppress(Exception):
+        (post or _http)(GOOGLE_REVOKE_URL, {"token": token}, timeout=10)
+
+class GmailApi:
+    """Sends through the Gmail API with the send-only permission. Same small interface as smtplib.SMTP,
+    so retries, rate limits and the ledger work exactly as with SMTP."""
+    def __init__(self, cfg, post=None):
+        self.cfg, self.post, self.token = cfg, post or _http, None
+    def login(self, account, refresh_token):
+        self.token = google_access_token(refresh_token, self.post)
+    def mail(self, sender): return 250, b"ok"
+    def rcpt(self, dest): return 250, b"ok"
+    def data(self, raw):
+        if not self.token: raise smtplib.SMTPAuthenticationError(530, b"not signed in")
+        st, j = self.post(GMAIL_SEND_URL, json.dumps({"raw": base64.urlsafe_b64encode(raw).decode()}).encode(),
+                          {"Authorization": "Bearer " + self.token, "Content-Type": "application/json"}, self.cfg.get("smtp_timeout", 30))
+        if st == 200 and j.get("id"):
+            return 250, ("gmail-api id=%s" % j["id"]).encode()
+        if st in (401, 403):
+            raise smtplib.SMTPAuthenticationError(535, ("gmail api %s" % st).encode())
+        raise smtplib.SMTPDataError(st, ("gmail api %s" % st).encode())   # 429/5xx: stays queued, retried next run
+    def quit(self): self.token = None
+    def close(self): self.token = None
+
+def default_transport(cfg):
+    return GmailApi(cfg) if uses_google(cfg) else default_smtp(cfg)
 
 def default_smtp(cfg):
     s = smtplib.SMTP(cfg["smtp_host"], cfg["smtp_port"], timeout=cfg["smtp_timeout"])
@@ -338,8 +444,8 @@ class Relay:
         global SENSITIVE_ON
         self.cfg = cfg
         SENSITIVE_ON = bool(cfg.get("redact_sensitive", True))
-        self.get_password = get_password or keychain_password
-        self.smtp_factory = smtp_factory or default_smtp
+        self.get_password = get_password or (lambda account: keychain_password(account, self.cfg))
+        self.smtp_factory = smtp_factory or default_transport
         self.notify = notify or mac_notify
         self.hooks = hooks or {}
         self.now = now or time.time
@@ -737,7 +843,7 @@ class Relay:
 # ---------- CLI ----------
 def save_cfg(cfg):
     p = os.path.join(BASE, "config.json"); secure_file(p)
-    with open(p, "w") as f: json.dump({k: cfg.get(k) for k in ("account", "dest", "scope", "backfill_days", "redact_sensitive", "keep_sent_days")}, f, indent=1)
+    with open(p, "w") as f: json.dump({k: cfg.get(k) for k in ("account", "dest", "auth", "scope", "backfill_days", "redact_sensitive", "keep_sent_days")}, f, indent=1)
 
 def plist(label, args, interval, log):
     return plistlib.dumps({"Label": label, "ProgramArguments": args, "StartInterval": interval, "RunAtLoad": True,
@@ -753,10 +859,22 @@ def store_password(acct, pw):
         raise RelayError("auth", "a Google app password is 16 letters (spaces are fine)")
     if not EMAIL_RE.match(acct or "") or '"' in acct:
         raise RelayError("config", "invalid account")
-    cmd = 'add-generic-password -U -s %s -a "%s" -T /usr/bin/security -w %s\n' % (KEYCHAIN_SERVICE, acct, pw)
+    _keychain_write(KEYCHAIN_SERVICE, acct, pw)
+
+def store_google_token(acct, token):
+    """Store the Google sign-in (refresh token) in the login Keychain, never on a command line."""
+    token = (token or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._/\-]{20,1024}", token):
+        raise RelayError("auth", "Google sign-in looks wrong. Please sign in again")
+    if not EMAIL_RE.match(acct or "") or '"' in acct:
+        raise RelayError("config", "invalid account")
+    _keychain_write(GOOGLE_SERVICE, acct, token)
+
+def _keychain_write(service, acct, secret):
+    cmd = 'add-generic-password -U -s %s -a "%s" -T /usr/bin/security -w %s\n' % (service, acct, secret)
     r = subprocess.run(["/usr/bin/security", "-i"], input=cmd, capture_output=True, text=True)
     if r.returncode != 0 or "error" in (r.stderr or "").lower():
-        raise RelayError("auth", "could not save the password to Keychain")
+        raise RelayError("auth", "could not save to Keychain")
 
 def status_dict(r):
     led, cfg = r.ledger, r.cfg
@@ -764,7 +882,8 @@ def status_dict(r):
          "enabled": led.meta("enabled") == "1", "batches": {st: n for st, n in led.db.execute("select state, count(*) from batches group by 1")},
          "last_run_ok": int(led.meta("last_run_ok")) if led.meta("last_run_ok") else None,
          "last_error": led.meta("last_error"), "archive_last_import": None, "archive_error": None,
-         "reader_present": bool(cfg.get("reader")) and os.path.exists(cfg["reader"]), "agents": {}, "keychain": False}
+         "reader_present": bool(cfg.get("reader")) and os.path.exists(cfg["reader"]), "agents": {}, "keychain": False,
+         "auth": "google" if uses_google(cfg) else "app-password"}
     d["advanced"] = {"hide_codes": bool(cfg.get("redact_sensitive", True)), "groups": "group" in (cfg.get("scope") or []),
                      "keep_sent_days": int(cfg.get("keep_sent_days") or 0)}
     d["recent"] = [{"t": r_["t"], "n": r_["n_items"], "state": r_["state"]} for r_ in led.db.execute(
@@ -778,7 +897,8 @@ def status_dict(r):
     if sys.platform == "darwin":
         d["agents"] = {l.split(".")[-1]: subprocess.run(["/bin/launchctl", "list", l], capture_output=True).returncode == 0 for l in AGENTS}
         if cfg.get("account"):
-            d["keychain"] = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", cfg["account"]],
+            d["keychain"] = subprocess.run(["/usr/bin/security", "find-generic-password", "-s",
+                                            GOOGLE_SERVICE if uses_google(cfg) else KEYCHAIN_SERVICE, "-a", cfg["account"]],
                                            capture_output=True).returncode == 0
     return d
 
@@ -792,8 +912,11 @@ def main(argv=None):
     p.add_argument("--scope", default="dm,group", help="comma list of: dm,group")
     p = sub.add_parser("dry-run"); p.add_argument("--reveal", action="store_true")
     p.add_argument("--backfill-days", type=int, default=None, help="preview a first run before init")
+    p.add_argument("--auth", choices=["google", "app-password"], default="app-password")
     for n in ("run", "disable", "test-email", "ack-source", "install"): sub.add_parser(n)
     p = sub.add_parser("configure"); p.add_argument("--account", required=True); p.add_argument("--dest", required=True)
+    p.add_argument("--auth", choices=["google", "app-password"], default=None)
+    p = sub.add_parser("set-google-token"); p.add_argument("--account", required=True); p.add_argument("--stdin", action="store_true", required=True)
     p = sub.add_parser("advanced"); p.add_argument("--hide-codes", choices=["on", "off"]); p.add_argument("--groups", choices=["on", "off"])
     p.add_argument("--keep-sent-days", type=int, choices=[0, 7, 30, 90])
     p = sub.add_parser("set-password"); p.add_argument("--stdin", action="store_true", help="read the app password from stdin")
@@ -803,6 +926,12 @@ def main(argv=None):
     p = sub.add_parser("uninstall"); p.add_argument("--purge", action="store_true")
     a = ap.parse_args(argv)
     cfg = load_cfg()
+    if a.cmd == "set-google-token":
+        try:
+            store_google_token(a.account, sys.stdin.readline())
+        except RelayError as e:
+            print("ERROR:", e, file=sys.stderr); return 2
+        print("saved"); return 0
     if a.cmd == "set-password":
         acct = cfg["account"] or sys.exit("run init first")
         if a.stdin:
@@ -822,14 +951,16 @@ def main(argv=None):
             for v, what in ((a.account, "--account"), (a.dest, "--dest")):
                 if not EMAIL_RE.match(v): raise RelayError("config", "invalid email for %s" % what)
             if a.account.lower() == a.dest.lower(): raise RelayError("config", "destination must differ from the sending account")
-            cfg["scope"] = a.scope.split(","); r.cfg = cfg
+            cfg["scope"] = a.scope.split(","); cfg["auth"] = a.auth; r.cfg = cfg
             r.init(a.account, a.backfill_days, dest=a.dest); cfg["backfill_days"] = a.backfill_days; cfg["dest"] = a.dest; save_cfg(cfg)
             print("initialised; backfill queued but NOT sent. Next: set-password, test-email, dry-run, enable")
         elif a.cmd == "configure":
             for v, what in ((a.account, "--account"), (a.dest, "--dest")):
                 if not EMAIL_RE.match(v): raise RelayError("config", "invalid email for %s" % what)
             if a.account.lower() == a.dest.lower(): raise RelayError("config", "destination must differ from the sending account")
-            cfg["account"], cfg["dest"] = a.account, a.dest; save_cfg(cfg); print("saved")
+            cfg["account"], cfg["dest"] = a.account, a.dest
+            if a.auth: cfg["auth"] = a.auth
+            save_cfg(cfg); print("saved")
         elif a.cmd == "advanced":
             if a.hide_codes: cfg["redact_sensitive"] = a.hide_codes == "on"
             if a.groups: cfg["scope"] = ["dm", "group"] if a.groups == "on" else ["dm"]
@@ -852,7 +983,8 @@ def main(argv=None):
             try:
                 print("accepted:", r._smtp_send(m, cfg["account"], r.get_password(cfg["account"])))
             except smtplib.SMTPAuthenticationError:
-                raise RelayError("auth", "Gmail rejected the app password")
+                raise RelayError("auth", "Google sign-in expired or was removed. Sign in again" if uses_google(cfg)
+                                 else "Gmail rejected the app password")
             except (smtplib.SMTPException, OSError) as e:
                 raise RelayError("smtp", "SMTP failure: %s" % type(e).__name__)
         elif a.cmd == "reconcile":
@@ -903,10 +1035,14 @@ def uninstall(cfg, purge):
     print("launchd agents removed. Manually: System Settings > Privacy & Security > Full Disk Access: remove 'Forwardist Reader'.")
     if purge:
         if cfg["account"]:
-            subprocess.run(["/usr/bin/security", "delete-generic-password", "-s", KEYCHAIN_SERVICE, "-a", cfg["account"]])
+            if uses_google(cfg):   # tell Google to forget the permission too, then remove it from this Mac
+                with contextlib.suppress(Exception): google_revoke(keychain_password(cfg["account"], cfg))
+            for service in (GOOGLE_SERVICE, KEYCHAIN_SERVICE):
+                subprocess.run(["/usr/bin/security", "delete-generic-password", "-s", service, "-a", cfg["account"]], capture_output=True)
         for p in (cfg["ledger"], cfg["ledger"] + "-wal", cfg["ledger"] + "-shm", cfg["archive"], cfg["archive"] + "-wal", cfg["archive"] + "-shm"):
             with contextlib.suppress(FileNotFoundError): os.remove(p)
-        print("ledger, archive and Keychain item deleted. Also revoke the app password at https://myaccount.google.com/apppasswords. Sent email cannot be recalled.")
+        print("ledger, archive and Keychain item deleted. Sent email cannot be recalled.")
+        if not uses_google(cfg): print("Also revoke the app password at https://myaccount.google.com/apppasswords.")
 
 if __name__ == "__main__":
     sys.exit(main())

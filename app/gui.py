@@ -5,7 +5,8 @@ Serves one page on 127.0.0.1 with a random token, opens it in the default browse
 and quits by itself a couple of minutes after the page is closed.
 All real work is done by ~/Library/Forwardist/relay.py (copied there on first launch).
 """
-import hashlib, http.server, json, os, platform, re, secrets, shutil, subprocess, sys, tarfile, tempfile, threading, time
+import hashlib, http.server, importlib.util, json, os, platform, re, secrets, shutil, subprocess, sys, tarfile, tempfile, threading, time
+from urllib.parse import parse_qs, urlsplit
 
 RES = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser("~")
@@ -31,6 +32,14 @@ SETUP_LABEL = "local.forwardist.setup-import"
 EMAIL_RE = re.compile(r"^[^@\s\"]+@[^@\s\"]+\.[^@\s\"]+$")
 MOCK = os.environ.get("FORWARDIST_GUI_MOCK") == "1"
 FONTS = {"archivo.woff2"}
+
+GOOGLE = {"account": None, "url": None, "cancel": threading.Event()}   # the Google sign-in in progress / just finished
+
+def engine():
+    """The bundled engine as a module (Google sign-in helpers live there, next to the code that sends)."""
+    spec = importlib.util.spec_from_file_location("forwardist_engine", os.path.join(RES, "engine", "relay.py"))
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    return mod
 
 TOKEN = secrets.token_urlsafe(24)
 JOB = {"name": None, "running": False, "ok": None, "msg": "", "started": 0}
@@ -120,10 +129,10 @@ def state():
     arch = platform.machine() if not MOCK else "arm64"
     s = {"mac": mac, "mac_ok": major >= 13, "arch": arch, "arch_ok": arch in ASSETS,
          "whatsapp": MOCK_STATE["whatsapp"] if MOCK else os.path.isdir("/Applications/WhatsApp.app"),
-         "python": platform.python_version(), "job": dict(JOB)}
+         "python": platform.python_version(), "job": dict(JOB), "google": {"account": GOOGLE["account"]}}
     if MOCK:
         m = MOCK_STATE
-        s.update(reader=m["reader"], status={"account": m["account"], "dest": m["dest"], "initialized": m["initialized"],
+        s.update(reader=m["reader"], status={"account": m["account"], "dest": m["dest"], "initialized": m["initialized"], "auth": "google",
                  "enabled": m["enabled"], "keychain": m["keychain"], "agents": {"import": m["agents"], "send": m["agents"]},
                  "batches": {"sent": 12, "pending": 1} if m["enabled"] else {}, "last_run_ok": int(time.time()) - 120 if m["enabled"] else None,
                  "last_error": m["last_error"], "archive_last_import": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 300)) if m["imported"] else None,
@@ -220,6 +229,65 @@ def job_import():
         sh(["/bin/launchctl", "remove", SETUP_LABEL])
 
 
+DONE_PAGE = """<!doctype html><meta charset="utf-8"><title>Forwardist</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1220;color:#e8eef8;font:16px -apple-system,system-ui,sans-serif}
+main{max-width:420px;padding:32px;text-align:center}h1{font-size:24px;margin:0 0 8px}p{color:#9fb0c8;line-height:1.5;margin:0}</style>
+<main><h1>%s</h1><p>%s</p></main>"""
+
+def job_google():
+    """Google sign-in: open Google's page in the browser, wait for it to come back to this Mac, keep the result in Keychain."""
+    GOOGLE["cancel"].clear(); GOOGLE["account"] = None
+    if MOCK:
+        time.sleep(2); GOOGLE["account"] = MOCK_STATE.get("google_account") or "you@gmail.com"; return True, "connected"
+    eng = engine()
+    if not eng.GOOGLE_CLIENT_ID:
+        return False, "google-not-ready"
+    verifier, challenge = eng.pkce_pair()
+    expect = secrets.token_urlsafe(24)
+    got = {}
+
+    class CB(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            q = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
+            if q.get("state") != expect or not (q.get("code") or q.get("error")):
+                self.send_response(404); self.end_headers(); return
+            got.update(q)
+            ok = bool(q.get("code"))
+            page = DONE_PAGE % (("You're signed in", "Go back to Forwardist to continue. You can close this tab.") if ok else
+                                ("Sign-in was cancelled", "Go back to Forwardist and try again whenever you're ready."))
+            body = page.encode()
+            self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), CB); srv.timeout = 1
+    redirect = "http://127.0.0.1:%d" % srv.server_port
+    GOOGLE["url"] = eng.google_auth_url(redirect, expect, challenge)
+    sh(["/usr/bin/open", GOOGLE["url"]])
+    try:
+        deadline = time.time() + 10 * 60
+        while not got and time.time() < deadline and not GOOGLE["cancel"].is_set():
+            srv.handle_request()
+    finally:
+        srv.server_close(); GOOGLE["url"] = None
+    if GOOGLE["cancel"].is_set(): return False, "google-cancelled"
+    if not got: return False, "google-timeout"
+    if got.get("error"): return False, "google-cancelled" if got["error"] == "access_denied" else "google-failed"
+    try:
+        email, refresh = eng.google_exchange(got["code"], verifier, redirect)
+    except eng.RelayError as e:
+        return False, "send-not-allowed" if str(e) == "send-not-allowed" else str(e)
+    except OSError:
+        return False, "google-offline"
+    c, out, err = relay("set-google-token", "--account", email, "--stdin", stdin=refresh + "\n")
+    if c != 0: return False, err_text(out, err)
+    GOOGLE["account"] = email
+    return True, "connected"
+
+def google_saved(account):
+    if MOCK: return True
+    return sh(["/usr/bin/security", "find-generic-password", "-s", "forwardist-google", "-a", account])[0] == 0
+
 def job_save(account, dest, password, days):
     if MOCK:
         time.sleep(2)
@@ -227,12 +295,16 @@ def job_save(account, dest, password, days):
         MOCK_STATE.update(account=account, dest=dest, initialized=True, keychain=True, test_sent=True, test_confirmed=False); return True, "sent"
     c, out, err = relay("status", "--json", timeout=60)
     st = json.loads(out.splitlines()[-1]) if c == 0 and out else {}
+    google = not password.strip() and google_saved(account)
+    auth = ["--auth", "google"] if google else []
     if not st.get("initialized"):
-        c, out, err = relay("init", "--account", account, "--dest", dest, "--backfill-days", str(days), timeout=600)
+        c, out, err = relay("init", "--account", account, "--dest", dest, "--backfill-days", str(days), *auth, timeout=600)
     else:
-        c, out, err = relay("configure", "--account", account, "--dest", dest)
+        c, out, err = relay("configure", "--account", account, "--dest", dest, *(auth or ["--auth", "app-password"] if password.strip() else auth))
     if c != 0: return False, err_text(out, err)
-    if password.strip():
+    if google:
+        pass
+    elif password.strip():
         c, out, err = relay("set-password", "--stdin", stdin=password.strip() + "\n")
         if c != 0: return False, err_text(out, err)
     elif not st.get("keychain") or st.get("account") != account:
@@ -313,6 +385,10 @@ class H(http.server.BaseHTTPRequestHandler):
                 if what == "both": time.sleep(1)
                 if what in ("reader", "both"): sh(["/usr/bin/open", "-R", READER])
         elif p == "/api/import": res["started"] = start_job("import", job_import)
+        elif p == "/api/google": res["started"] = start_job("google", job_google)
+        elif p == "/api/google-again":
+            if GOOGLE["url"] and not MOCK: sh(["/usr/bin/open", GOOGLE["url"]])
+        elif p == "/api/google-cancel": GOOGLE["cancel"].set()
         elif p == "/api/save":
             acct, dest = (body.get("account") or "").strip(), (body.get("dest") or "").strip()
             pw, days = body.get("password") or "", 7 if body.get("backfill") == "7" else 0
@@ -346,7 +422,7 @@ class H(http.server.BaseHTTPRequestHandler):
             res["started"] = start_job("uninstall", job_simple, "uninstall", "--purge") if body.get("confirm") == "REMOVE" else False
         elif p == "/api/open-url":
             u = body.get("url", "")
-            if u in ("https://myaccount.google.com/apppasswords", "https://myaccount.google.com/signinoptions/twosv",
+            if u in ("https://myaccount.google.com/apppasswords", "https://myaccount.google.com/connections", "https://myaccount.google.com/signinoptions/twosv",
                      "https://myaccount.google.com/security", "https://www.whatsapp.com/download") and not MOCK:
                 sh(["/usr/bin/open", u])
         else:
