@@ -20,7 +20,7 @@ jobs:
           shellcheck -s bash install.sh scripts/*.sh packaging/launcher.sh
           if LC_ALL=C grep -nP '[^\x00-\x7F]' install.sh scripts/*.sh packaging/launcher.sh; then echo "non-ASCII in a shell script"; exit 1; fi
   mac-app:
-    runs-on: macos-15
+    runs-on: macos-15-intel   # Apple-silicon runners are short on capacity; the app is built for both either way
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Bundle Python (pinned, checksum-verified)
