@@ -908,17 +908,16 @@ def status_dict(r):
                                            capture_output=True).returncode == 0
     return d
 
-def main(argv=None):
-    os.umask(0o077)   # files created by any command are readable only by you
+def build_parser():
     ap = argparse.ArgumentParser(prog="relay.py")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("init"); p.add_argument("--account", required=True, help="sending Gmail address")
     p.add_argument("--dest", required=True, help="the only address emails are sent to")
     p.add_argument("--backfill-days", type=int, required=True, help="0 = start from now")
     p.add_argument("--scope", default="dm,group", help="comma list of: dm,group")
+    p.add_argument("--auth", choices=["google", "app-password"], default="app-password")
     p = sub.add_parser("dry-run"); p.add_argument("--reveal", action="store_true")
     p.add_argument("--backfill-days", type=int, default=None, help="preview a first run before init")
-    p.add_argument("--auth", choices=["google", "app-password"], default="app-password")
     for n in ("run", "disable", "test-email", "ack-source", "install"): sub.add_parser(n)
     p = sub.add_parser("configure"); p.add_argument("--account", required=True); p.add_argument("--dest", required=True)
     p.add_argument("--auth", choices=["google", "app-password"], default=None)
@@ -930,7 +929,11 @@ def main(argv=None):
     p = sub.add_parser("status"); p.add_argument("--json", action="store_true")
     p = sub.add_parser("reconcile"); p.add_argument("batch_id"); p.add_argument("--mark-sent", action="store_true")
     p = sub.add_parser("uninstall"); p.add_argument("--purge", action="store_true")
-    a = ap.parse_args(argv)
+    return ap
+
+def main(argv=None):
+    os.umask(0o077)   # files created by any command are readable only by you
+    a = build_parser().parse_args(argv)
     cfg = load_cfg()
     if a.cmd == "set-google-token":
         try:

@@ -335,6 +335,13 @@ class GeneralizedTests(Base):
         with self.assertRaises(RelayError): relay.store_password("a@b.com", "too short")
         with self.assertRaises(RelayError): relay.store_password('x"@b.com', "abcd efgh ijkl mnop")
 
+    def test_cli_accepts_google_sign_in_option(self):
+        # the setup window passes --auth google to both init and configure
+        import argparse
+        for argv in (["init", "--account", "a@gmail.com", "--dest", "a@gmail.com", "--backfill-days", "0", "--auth", "google"],
+                     ["configure", "--account", "a@gmail.com", "--dest", "b@x.com", "--auth", "google"]):
+            self.assertEqual(relay.build_parser().parse_args(argv).auth, "google")
+
     def test_cli_init_rejects_bad_address(self):
         # sending to the same Gmail is allowed: some assistants read that very inbox
         self.assertEqual(relay.main(["init", "--account", "nope", "--dest", "x@y.com", "--backfill-days", "0"]), 2)
