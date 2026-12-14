@@ -193,6 +193,20 @@ ol.do li:before{content:counter(s);flex:none;width:26px;height:26px;border-radiu
 .demo .fnd .tb{height:26px;background:#ececef;display:flex;gap:6px;align-items:center;padding:0 10px;border-radius:12px 12px 0 0}
 .demo .fnd .tb i{width:10px;height:10px;border-radius:50%;background:#d0d1d6}.demo .fnd .tb em{font-style:normal;font-size:11.5px;color:#6b6f78;margin-left:6px}
 .demo .file{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 0 20px;font-size:13px;font-weight:600}
+.rdi{display:inline-grid;width:46px;height:46px;filter:drop-shadow(0 4px 8px rgba(20,90,160,.25))}.rdi svg{width:100%;height:100%}
+.demo .mac .ai.rdi{width:22px;height:22px;background:none;filter:none}
+.rdcard{display:flex;align-items:center;gap:14px;max-width:420px;padding:14px 18px;border-radius:16px;background:#fff;box-shadow:0 0 0 1px var(--line),0 10px 28px rgba(11,19,32,.06);margin:0 0 14px}
+.rdcard b{display:block;font-size:16px}.rdcard div span{font-size:14px;color:var(--mute)}.rdi.big{width:52px;height:52px}
+.done{display:flex;align-items:center;gap:16px;max-width:520px;padding:18px 20px;border-radius:18px;background:var(--green-bg);margin:4px 0 16px;animation:pop .55s var(--spring)}
+.done .big{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--green-hi);color:#fff;flex:none}.done .big svg.i{width:22px;height:22px;stroke-width:3}
+.done b{display:block;font-size:17px}.done div span{font-size:15px;color:var(--ink-2)}
+.readbar{position:relative;height:8px;max-width:520px;border-radius:99px;background:var(--soft);overflow:hidden;margin:18px 0 12px}
+.readbar i{position:absolute;inset:0 auto 0 0;width:40%;border-radius:99px;background:linear-gradient(90deg,var(--blue-hi),#14b8a6);animation:readbar 1.6s var(--ease) infinite}
+@keyframes readbar{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+.checks.pop li .badge{animation-delay:var(--d)}
+.checks.pop li .res{display:grid}.checks.pop li .res i{grid-area:1/1;font-style:normal}
+.checks.pop li .res .wait{animation:fadeOut .2s var(--d) both}.checks.pop li .res .got{animation:fadeIn .3s var(--d) both}
+@keyframes fadeOut{to{opacity:0}}@keyframes fadeIn{from{opacity:0}to{opacity:1}}
 .exe{display:grid;place-items:center;width:46px;height:46px;border-radius:9px;background:#1d1f24;color:#38d16a;font:700 10px/1 ui-monospace,Menlo,monospace;box-shadow:0 4px 10px rgba(0,0,0,.25)}
 .demo .mac .ai.exe{width:22px;height:22px;border-radius:5px;font-size:6px;background:#1d1f24}
 .demo .ghost{position:absolute;left:0;top:0;opacity:0;pointer-events:none}
@@ -207,6 +221,7 @@ ol.do li:before{content:counter(s);flex:none;width:26px;height:26px;border-radiu
 .demo.s1 .mac .r.hl{animation:rowIn 3.6s infinite}
 .demo.s1 .mac .r.hl{overflow:hidden}
 @keyframes rowIn{0%,58%{opacity:0;max-height:0;padding:0 8px;margin-top:0}66%,100%{opacity:1;max-height:44px}}
+.demo.s1 .mac .r.hl .tog{background:#34c759}.demo.s1 .mac .r.hl .tog:after{left:15px}
 .demo.s1 .ghost{animation:drag 3.6s var(--ease) infinite}
 @keyframes drag{0%,12%{opacity:0;transform:translate(100px,92px)}18%{opacity:.95;transform:translate(100px,92px) scale(1.05)}55%{opacity:.95;transform:translate(372px,104px) scale(.6)}62%,100%{opacity:0;transform:translate(372px,104px) scale(.5)}}
 .demo.s1 .ptr{animation:ptr1 3.6s var(--ease) infinite}
@@ -434,7 +449,7 @@ const T = "__TOKEN__";
 const $ = (s, el = document) => el.querySelector(s);
 const ico = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let quietCancel = false, fdaStage = 0, autoInstall = false, S = null, view = null, started = false, editing = false, busy = null, note = {}, removed = false, openedSettings = false, emailPart = "gmail", justDone = false, advanced = false;
+let quietCancel = false, macChecked = false, fdaStage = 0, autoInstall = false, S = null, view = null, started = false, editing = false, busy = null, note = {}, removed = false, openedSettings = false, emailPart = "gmail", justDone = false, advanced = false;
 let form = {account: "", dest: "", password: "", backfill: "0"};
 
 async function api(p, body) {
@@ -505,7 +520,7 @@ function render() {
     const d = flags();
     if (installed() && !editing && advanced) { key = "adv"; m.className = "wide"; m.innerHTML = advancedView(); $("#ctx").textContent = "Advanced settings"; }
     else if (installed() && !editing) { key = "status" + (justDone ? "-done" : ""); m.className = "wide"; m.innerHTML = statusView(); $("#ctx").textContent = ""; }
-    else if (!started && !d[1] && !(S.status || {}).initialized && !busy) { key = "welcome"; m.className = "wide"; m.innerHTML = welcomeView(); $("#ctx").textContent = "About 5 minutes"; }
+    else if (!started && !d[1] && !(S.status || {}).initialized && !busy) { key = "welcome"; m.className = "wide"; m.innerHTML = welcomeView(); $("#ctx").textContent = ""; }
     else {
       const first = d.indexOf(false);
       const cur = view != null ? view : (first === -1 ? 4 : first);
@@ -514,7 +529,6 @@ function render() {
       m.innerHTML = trackView(d, first, cur) + `<section class="card" aria-live="polite">${stepView(cur, d)}</section>`;
       $("#ctx").textContent = editing ? "Changing settings" : `Step ${cur + 1} of 5`;
       prevDone = d;
-      if (cur === 1 && !d[1] && !busy && !note.reader && !autoInstall) { autoInstall = true; setTimeout(() => { if (!busy && !flags()[1]) ACT.install(); }, 700); }
     }
   }
   if (key !== lastKey) { m.classList.remove("in"); void m.offsetWidth; m.classList.add("in"); lastKey = key; }
@@ -530,10 +544,11 @@ function trackView(d, first, cur) {
     d[3] ? (S.test_skipped ? "Test email sent, not checked yet" : "Test email received") : "",
     d[4] ? "Running" : "",
   ];
+  if (cur === 0 && !macChecked) { d = d.slice(); d[0] = false; first = 0; }
   return `<nav class="track" aria-label="Setup progress"><h2>Setup</h2>` + STEPS.map((s, i) => {
     const pop = prevDone && d[i] && !prevDone[i];
     const cls = ["cp", d[i] ? "done" : "", i === first ? "now" : "", i === cur ? "viewing" : "", d[i] ? "can" : "", pop ? "pop" : ""].join(" ");
-    const sl = d[i] ? sub[i] : i === 0 && S && (S.mac_ok === false || !S.whatsapp || S.arch_ok === false) ? "Needs attention" : i === first ? "Waiting for you" : "Not started";
+    const sl = d[i] ? sub[i] : i === 0 && cur === 0 && !macChecked ? "Checking…" : i === 0 && S && (S.mac_ok === false || !S.whatsapp || S.arch_ok === false) ? "Needs attention" : i === first ? "Waiting for you" : "Not started";
     return `<button class="${cls}" data-goto="${i}" ${d[i] || i === first ? "" : "disabled"} aria-current="${i === cur ? "step" : "false"}">
       <span class="dot">${ico("check")}</span><span class="rail"><i></i></span>
       <span class="lbl"><b>${d[i] ? s.d : s.t}</b><span class="sub">${sl}</span></span></button>`;
@@ -551,8 +566,8 @@ function routeHTML(cls = "", seg1 = "", seg2 = "") {
 
 function welcomeView() {
   return `<section class="card"><div class="body">
-    <h1>Your WhatsApp, in your assistant's inbox</h1>
-    <p class="lead">New WhatsApp messages on this Mac are emailed to your assistant. Runs on this Mac only, no account needed.</p>
+    <h1>Your messages, in your assistant's inbox</h1>
+    <p class="lead">New WhatsApp messages on this Mac are emailed to your assistant. It runs on this Mac only.</p>
     ${routeHTML()}
     <div class="need"><b>You'll need</b><span>${ico("mail")}A Gmail account</span><span>${ico("inbox")}Your assistant's email address</span></div>
   </div><div class="foot"><span class="small">About 5 minutes</span><span class="sp"></span><button class="btn" data-act="start">Get started<span class="ic">${ico("arrow")}</span></button></div></section>`;
@@ -567,60 +582,69 @@ const btn = (label, act, opts = {}) => {
   const working = busy === act;
   return `<button class="btn ${opts.cls || ""}" data-act="${act}" ${opts.disabled || (busy && busy !== act && !opts.live) || working ? "disabled" : ""}>${working ? '<span class="spin"></span>' : (opts.icon ? ico(opts.icon) : "")}${working ? (opts.busyLabel || label) : label}${opts.after && !working ? `<span class="ic">${ico(opts.after)}</span>` : ""}</button>`;
 };
+const doneHTML = (b, t) => `<div class="done"><span class="big">${ico("check")}</span><div><b>${b}</b><span>${t}</span></div></div>`;
+const READER_ICON = `<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="rdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#14b8a6"/></linearGradient></defs><rect width="40" height="40" rx="10" fill="url(#rdg)"/><path d="M11 13.5h18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H18l-5 4v-4h-2a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z" fill="#fff"/><path d="M14 18h12M14 22h8" stroke="#3b82f6" stroke-width="2" stroke-linecap="round"/></svg>`;
 const foot = (left, right) => `<div class="foot">${left || ""}<span class="sp"></span>${right || ""}</div>`;
 
 function stepView(i, d) {
   const st = S.status || {};
   if (i === 0) {
     const pop = !seenMac; seenMac = true;
-    const row = (ok, b, sp, k, extra = "") => `<li><span class="badge ${ok ? "ok" : "no"}" style="animation-delay:${.35 + k * .45}s">${ico(ok ? "check" : "x")}</span><div><b>${b}</b><span>${sp}</span>${extra}</div></li>`;
+    if (pop) setTimeout(() => { macChecked = true; if (S && !busy) render(); }, 2900);
+    const checking = !macChecked;
+    const row = (ok, b, sp, k, extra = "") => `<li style="--d:${.6 + k * .8}s"><span class="badge ${ok ? "ok" : "no"}">${ico(ok ? "check" : "x")}</span><div><b>${b}</b><span class="res">${checking ? `<i class="wait">Checking…</i><i class="got">${sp}</i>` : sp}</span>${checking ? "" : extra}</div></li>`;
     const arch = S.arch === "arm64" ? "Apple silicon" : S.arch === "x86_64" ? "Intel" : esc(S.arch);
     const n = [S.mac_ok, S.whatsapp, S.arch_ok].filter(x => !x).length;
-    return `<div class="body"><h1>${d[0] ? "This Mac is ready" : n > 1 ? "This Mac needs a few things first" : "This Mac needs one thing first"}</h1>
-      <p class="lead">${d[0] ? "Everything needed is here." : "Fix what's marked below. This page checks again by itself when you come back."}</p>
-      <ul class="checks ${pop ? "pop" : ""}">
+    const title = checking ? "Checking this Mac" : d[0] ? "This Mac is ready" : n > 1 ? "This Mac needs a few things first" : "This Mac needs one thing first";
+    const lead = checking ? "Just a moment." : d[0] ? "Everything Forwardist needs is here." : "Fix what's marked below. This page checks again when you come back.";
+    return `<div class="body"><h1>${title}</h1>
+      <p class="lead">${lead}</p>
+      <ul class="checks ${checking ? "pop" : "settled"}">
         ${row(S.mac_ok, "macOS " + esc(S.mac || "unknown"), S.mac_ok ? "Supported" : "Needs macOS 13 (Ventura) or newer. Update in System Settings › General › Software Update.", 0)}
-        ${row(S.whatsapp, "WhatsApp for Mac", S.whatsapp ? "Installed" : "Install the WhatsApp app and sign in. WhatsApp Web in a browser isn't enough.", 1, S.whatsapp ? "" : `<p style="margin:10px 0 0">${btn("Get WhatsApp for Mac", "getWhatsApp", {cls: "sec", icon: "ext"})}</p>`)}
+        ${row(S.whatsapp, "WhatsApp for Mac", S.whatsapp ? "Installed" : "Install the WhatsApp app and sign in. WhatsApp Web in a browser isn't enough.", 1, S.whatsapp || checking ? "" : `<p style="margin:10px 0 0">${btn("Get WhatsApp for Mac", "getWhatsApp", {cls: "sec", icon: "ext"})}</p>`)}
         ${row(S.arch_ok, arch, S.arch_ok ? "Supported" : "This type of Mac isn't supported.", 2)}
-      </ul></div>` + foot("", d[0] ? btn("Continue", "next", {after: "arrow"}) : btn("Check again", "recheck", {cls: "sec", icon: "refresh"}));
+      </ul></div>` + foot("", checking ? "" : d[0] ? btn("Continue", "next", {after: "arrow"}) : btn("Check again", "recheck", {cls: "sec", icon: "refresh"}));
   }
   if (i === 1) {
     const failed = note.reader && note.reader.kind === "err";
-    return `<div class="body"><h1>${d[1] ? "Reader added" : failed ? "The reader didn't install" : "Adding the reader"}</h1>
+    if (d[1]) return `<div class="body"><h1>Reader added</h1>
+      ${doneHTML("Downloaded and checked", "Its signature matched, so it's the real thing.")}
+      <details class="more"><summary>Details</summary><dl class="label"><dt>Name</dt><dd>Forwardist Reader · open source, MIT licence</dd><dt>What it does</dt><dd>Reads new WhatsApp messages on this Mac. It can't send or change anything.</dd></dl></details>
+      </div>` + foot("", btn("Continue", "next", {after: "arrow"}));
+    return `<div class="body"><h1>${failed ? "The reader didn't install" : "Add the reader"}</h1>
       <p class="lead">A small open-source helper that reads WhatsApp on this Mac. It can't send or change anything.</p>
-      <details class="more"><summary>Details</summary><dl class="label"><dt>Name</dt><dd>Forwardist Reader · open source, MIT licence</dd><dt>Download</dt><dd>About 5 MB, signature checked</dd></dl></details>
-      ${noteHTML("reader")}</div>` + foot("", d[1] ? btn("Continue", "next", {after: "arrow"}) : btn(failed ? "Try again" : "Add the reader", "install", {busyLabel: "Adding…"}));
+      <div class="rdcard"><span class="rdi big">${READER_ICON}</span><div><b>Forwardist Reader</b><span>About 5 MB · checked before it's installed</span></div></div>
+      ${noteHTML("reader")}</div>` + foot("", btn(failed ? "Try again" : "Add the reader", "install", {busyLabel: "Adding…"}));
   }
   if (i === 2) {
-    const stage = d[2] ? 3 : note.access && note.access.kind === "err" ? 2 : fdaStage;
     const err = note.access && note.access.kind === "err";
-    const moves = ["Open Settings", "Add the reader", "Switch it on"];
-    const pills = `<ol class="moves" aria-label="Three moves">${moves.map((m, k) => `<li class="${d[2] ? "done" : k < stage ? "past" : k === stage ? "now" : ""}"><span>${d[2] ? ico("check") : k + 1}</span>${m}</li>`).join("")}</ol>`;
-    const copy = [
-      ["Let the reader see WhatsApp", "WhatsApp keeps your messages in a protected folder, so macOS asks you once to give the reader <b>Full Disk Access</b>. It takes three small moves. Settings opens on top of this window, so come back here after each move."],
-      ["Add the reader to the list", "Click below. A folder opens with <b>Forwardist Reader</b> in it. Drag it into the list in Settings, then come back here."],
-      [err ? "The switch isn't on yet" : "Switch it on", err ? "Find <b>Forwardist Reader</b> in the list in Settings and turn its switch on, as shown below. Your Mac will ask for your password." : "Turn on the switch next to <b>Forwardist Reader</b>. Your Mac will ask for your password. Then come back here."],
-      ["WhatsApp can be read", "That was the only permission. On to email."],
-    ][stage];
-    const foots = [
-      foot("", btn("Open Settings", "fda", {icon: "ext"})),
-      foot(btn("Open Settings again", "fda", {cls: "link"}), btn("Show me the reader", "reveal", {after: "arrow"})),
-      foot(btn("Open Settings", "fda", {cls: "link"}) + btn("Show the reader", "reveal", {cls: "link"}), btn("I switched it on", "import", {icon: "check", busyLabel: "Checking…"})),
-      foot("", btn("Continue", "next", {after: "arrow"})),
-    ][stage];
-    return `<div class="body"><h1>${copy[0]}</h1>
-      <p class="lead">${copy[1]}</p>
-      ${pills}
-      <div class="demo s${stage}${err ? " err" : ""}" aria-hidden="true">
-        <div class="fnd"><div class="tb"><i></i><i></i><i></i><em>bin</em></div><div class="file"><span class="exe">exec</span>Forwardist Reader</div></div>
+    const blocked = err && /blocked|Full Disk Access|not permitted/i.test(note.access.raw || "");
+    if (busy === "import") return `<div class="body"><h1>Reading WhatsApp for the first time</h1>
+      <p class="lead">This usually takes less than a minute. Nothing is sent yet.</p>
+      <div class="readbar" aria-hidden="true"><i></i></div>
+      <p class="small" data-elapsed>Working…</p></div>` + foot("", "");
+    if (d[2]) return `<div class="body"><h1>WhatsApp can be read</h1>
+      ${doneHTML("Access allowed", "That was the only permission Forwardist needs.")}
+      </div>` + foot("", btn("Continue", "next", {after: "arrow"}));
+    const demo = (cls) => `<div class="demo ${cls}" aria-hidden="true">
+        <div class="fnd"><div class="tb"><i></i><i></i><i></i><em>Forwardist</em></div><div class="file"><span class="rdi">${READER_ICON}</span>Forwardist Reader</div></div>
         <div class="mac"><div class="tb"><i></i><i></i><i></i></div><div class="tt">Full Disk Access</div>
           <div class="r"><span class="ai"></span>Backup Utility<span class="tog on"></span></div>
-          <div class="r hl"><span class="ai exe">exec</span><b>Forwardist Reader</b><span class="tog"></span></div>
+          <div class="r hl"><span class="ai rdi">${READER_ICON}</span><b>Forwardist Reader</b><span class="tog"></span></div>
           <div class="r"><span class="ai"></span>File Sync<span class="tog"></span></div>
           <div class="plus"><span>+</span><span>−</span></div></div>
-        <span class="ghost"><span class="exe">exec</span></span>
+        <span class="ghost"><span class="rdi">${READER_ICON}</span></span>
         <svg class="ptr" viewBox="0 0 26 34"><path d="M2 2v26l7-6.5 4.6 10 4-1.8-4.5-9.8H22z" fill="#111" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
-      </div>${noteHTML("access")}</div>` + foots;
+      </div>`;
+    if (blocked) return `<div class="body"><h1>Not allowed yet</h1>
+      <p class="lead">In Settings, <b>Forwardist Reader</b> should be in the list with its switch on, like this. Not in the list? Drag it in from the folder.</p>
+      ${demo("s2 err")}</div>` + foot(btn("Open them again", "fda", {cls: "link"}), btn("Check again", "import", {icon: "refresh"}));
+    if (!openedSettings) return `<div class="body"><h1>Let the reader see WhatsApp</h1>
+      <p class="lead">macOS asks for your OK once. Click below: Settings and a folder open side by side. Drag <b>Forwardist Reader</b> from the folder into the list.</p>
+      ${demo("s1")}${noteHTML("access")}</div>` + foot("", btn("Open Settings and the folder", "fda", {icon: "ext"}));
+    return `<div class="body"><h1>Drag Forwardist Reader into the list</h1>
+      <p class="lead">From the folder into the <b>Full Disk Access</b> list in Settings. Then come back here. We'll check by ourselves.</p>
+      ${demo("s1")}${noteHTML("access")}</div>` + foot(btn("Open them again", "fda", {cls: "link"}), btn("Check now", "import", {icon: "check"}));
   }
   if (i === 3) {
     if (S.test_sent && !S.test_confirmed && !note.emailEdit) {
@@ -775,7 +799,7 @@ async function job(path, body, key, waitHtml, onOk) {
     const j = await api("/api/job");
     if (!j.running) {
       busy = null;
-      if (j.ok) { delete note[key]; if (onOk) onOk(j); } else note[key] = {kind: "err", html: human(j.msg)};
+      if (j.ok) { delete note[key]; if (onOk) onOk(j); } else note[key] = {kind: "err", html: human(j.msg), raw: j.msg};
       break;
     }
   }
@@ -788,14 +812,13 @@ function readForm() {
 }
 const EMAIL = /^[^@\s"]+@[^@\s"]+\.[^@\s"]+$/;
 const ACT = {
-  start() { started = true; render(); },
+  start() { started = true; view = 0; render(); },
   next() { view = null; note = {}; render(); },
   async recheck() { busy = "recheck"; render(); await refresh(); busy = null; render(); },
   getWhatsApp() { api("/api/open-url", {url: "https://www.whatsapp.com/download"}); },
-  install() { busy = "install"; view = 1; job("/api/install-reader", {}, "reader", "Downloading and checking the reader…", () => { note.reader = {kind: "ok", html: "<b>Added and verified.</b>"}; setTimeout(() => { if (view === 1 && !busy && S && flags()[1]) { view = null; note = {}; render(); } }, 1600); }); },
-  fda() { api("/api/open-fda", {what: "settings"}); openedSettings = true; fdaStage = Math.max(fdaStage, 1); delete note.access; render(); },
-  reveal() { api("/api/open-fda", {what: "reader"}); fdaStage = 2; delete note.access; render(); },
-  import() { busy = "import"; view = 2; job("/api/import", {}, "access", "<b>Reading WhatsApp for the first time.</b> This can take a few minutes. Keep this window open.", () => { note.access = {kind: "ok", html: "<b>Access works.</b> WhatsApp on this Mac can be read."}; setTimeout(() => { if (view === 2 && !busy && S && flags()[2]) { view = null; note = {}; render(); } }, 1800); }); },
+  install() { busy = "install"; view = 1; job("/api/install-reader", {}, "reader", "Downloading and checking the reader…"); },
+  fda() { api("/api/open-fda", {what: "both"}); openedSettings = true; leftAt = Date.now(); delete note.access; render(); },
+  import() { busy = "import"; view = 2; delete note.access; job("/api/import", {}, "access", null); },
   prevStep() { readForm(); const first = flags().indexOf(false); const cur = view != null ? view : (first === -1 ? 4 : first); view = Math.max(0, cur - 1); if (view === 3) emailPart = "dest"; note = {}; render(); },
   toGmail() { readForm(); delete note.email; emailPart = "gmail"; render(); },
   google() { busy = "google"; delete note.email; delete note.googleSwitch; job("/api/google", {}, "email", null).then(() => { if (quietCancel) { quietCancel = false; delete note.email; render(); } }); },
@@ -1067,13 +1090,17 @@ const FX = (() => {
 })();
 
 async function refresh() { S = await api("/api/state"); render(); }
-let lastAuto = 0;
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible" || busy || !S || removed) return;
+let lastAuto = 0, leftAt = 0;
+function cameBack() {
+  if (busy || !S || removed) return;
   const d = flags();
   if (started && !d[0]) { ACT.recheck(); return; }                 // back from installing WhatsApp
-  if (fdaStage === 2 && d[1] && !d[2] && Date.now() - lastAuto > 20000) { lastAuto = Date.now(); ACT.import(); }   // back from Settings
-});
+  // back from Settings after opening it: check by ourselves and show a clear result
+  if (openedSettings && d[1] && !d[2] && Date.now() - leftAt > 3000 && Date.now() - lastAuto > 8000) { lastAuto = Date.now(); ACT.import(); }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") cameBack(); else leftAt = Date.now(); });
+window.addEventListener("focus", cameBack);
+window.addEventListener("blur", () => { leftAt = Date.now(); });
 setInterval(() => api("/api/ping").catch(() => {}), 20000);
 setInterval(() => { if (!busy && S && installed() && !editing) refresh().catch(() => {}); }, 30000);
 refresh();

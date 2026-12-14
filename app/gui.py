@@ -121,7 +121,7 @@ def launchd_job():
 # ---------- state ----------
 MOCK_STATE = {"reader": False, "imported": False, "initialized": False, "keychain": False, "enabled": False, "agents": False,
               "account": None, "dest": None, "test_sent": False, "test_confirmed": False, "test_skipped": False, "last_error": None, "whatsapp": True,
-              "hide_codes": True, "groups": True, "keep_sent_days": 90, "filevault": "off"}
+              "hide_codes": True, "groups": True, "keep_sent_days": 90, "filevault": "off", "fda_blocked": False}
 
 def state():
     mac = platform.mac_ver()[0] or ("14.5" if MOCK else "")
@@ -199,7 +199,10 @@ def job_install_reader():
     return (True, "installed") if reader_ok() else (False, "installed file failed the version/signature check")
 
 def job_import():
-    if MOCK: time.sleep(4); MOCK_STATE["imported"] = True; return True, "imported"
+    if MOCK:
+        time.sleep(4)
+        if MOCK_STATE.get("fda_blocked"): return False, "macOS blocked access — make sure Forwardist Reader is in the Full Disk Access list and switched on, then try again"
+        MOCK_STATE["imported"] = True; return True, "imported"
     out = os.path.join(LOGS, "setup-import.out")
     sh(["/bin/launchctl", "remove", SETUP_LABEL])
     with open(out, "w"): pass
