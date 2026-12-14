@@ -38,19 +38,20 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
         web.navigationDelegate = self
         web.uiDelegate = self
 
-        let size = NSSize(width: 1180, height: 800)
+        // A normal Mac title bar: drag it to move, drag any edge to resize. Sized to fit the screen
+        // (some screens are narrower than the page's ideal width, e.g. a display turned on its side).
+        let screen = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
+        let size = NSSize(width: min(1180, screen.width - 40), height: min(820, screen.height - 40))
         window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         window.title = "Forwardist"
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
         window.backgroundColor = NSColor(red: 0.04, green: 0.07, blue: 0.13, alpha: 1)
-        window.minSize = NSSize(width: 760, height: 620)
+        window.minSize = NSSize(width: min(640, size.width), height: min(560, size.height))
         window.contentView = web
         window.delegate = self
         window.setFrameAutosaveName("ForwardistMain")
-        if !window.setFrameUsingName("ForwardistMain") { window.center() }
+        if !window.setFrameUsingName("ForwardistMain") || !screen.intersects(window.frame) { window.center() }
         web.load(URLRequest(url: url))
         if !selfTest {
             window.makeKeyAndOrderFront(nil)
