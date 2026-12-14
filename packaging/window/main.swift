@@ -8,12 +8,16 @@ import WebKit
 
 let args = CommandLine.arguments
 let selfTest = args.contains("--selftest")
-guard let raw = args.last, let url = URL(string: raw), url.scheme == "http",
-      url.host == "127.0.0.1" else {
-    FileHandle.standardError.write("usage: ForwardistWindow [--selftest] http://127.0.0.1:PORT/?t=TOKEN\n".data(using: .utf8)!)
-    exit(2)
+func pageURL() -> URL {
+    guard let raw = args.last, let u = URL(string: raw), u.scheme == "http", u.host == "127.0.0.1" else {
+        FileHandle.standardError.write("usage: ForwardistWindow [--selftest] http://127.0.0.1:PORT/?t=TOKEN\n".data(using: .utf8)!)
+        exit(2)
+    }
+    return u
 }
+let url = pageURL()
 
+@MainActor
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
     var window: NSWindow!
     var web: WKWebView!
@@ -23,7 +27,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
         let me = ProcessInfo.processInfo.processIdentifier
         if !selfTest, let other = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
             .first(where: { $0.processIdentifier != me && $0.executableURL?.lastPathComponent == "ForwardistWindow" }) {
-            other.activate()
+            other.activate(options: [.activateIgnoringOtherApps])
             exit(0)
         }
         NSApp.setActivationPolicy(selfTest ? .prohibited : .regular)   // a normal app with a Dock icon while the window is open
@@ -84,14 +88,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
 
     // The page is ours; anything else (Google, help pages, GitHub) opens in the default browser.
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        if let u = action.request.url, u.host == "127.0.0.1", u.port == url.port {
-            decisionHandler(.allow)
-        } else {
-            if let u = action.request.url, ["http", "https", "mailto"].contains(u.scheme ?? "") { NSWorkspace.shared.open(u) }
-            decisionHandler(.cancel)
-        }
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        if let u = action.request.url, u.host == "127.0.0.1", u.port == url.port { return .allow }
+        if let u = action.request.url, ["http", "https", "mailto"].contains(u.scheme ?? "") { NSWorkspace.shared.open(u) }
+        return .cancel
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
