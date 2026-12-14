@@ -8,8 +8,8 @@
 set -euo pipefail
 
 REPO="geffen-studio/forwardist"
-VERSION="1.0.2"
-SHA256="408000aaad876f3dbf9f1945f837c784e3a9c9030d7c416a3dddea8840cf8d56"   # set by the release workflow for each version
+VERSION="1.0.3"
+SHA256="165f9818e5b568bfef054d31f0070d24696f2ed251c50223550ae01f929e8bfc"   # set by the release workflow for each version
 
 DMG_PAGE="https://github.com/${REPO}/releases/latest"
 HELP_PAGE="https://github.com/${REPO}/issues/new/choose"
