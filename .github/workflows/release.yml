@@ -33,6 +33,8 @@ jobs:
             --icon "Forwardist.app" 140 150 --app-drop-link 420 150 \
             "dist/Forwardist-$V.dmg" build/dmg
           cd dist && shasum -a 256 * > SHA256SUMS && cat SHA256SUMS
+      - name: The installer works with this zip before anything is published
+        run: scripts/test_install.sh "dist/Forwardist-$V.zip"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with: {subject-path: "dist/Forwardist-*"}
       - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
@@ -50,3 +52,19 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "install.sh: pin v$V" && git push origin main
+  verify-install:
+    needs: release
+    runs-on: macos-15
+    steps:
+      - name: The public one-line install command works
+        env: {INPUT_VERSION: "${{ inputs.version }}"}
+        run: |
+          V="$INPUT_VERSION"; [ -n "$V" ] || V="${GITHUB_REF_NAME#v}"
+          url="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/install.sh"
+          for i in $(seq 1 30); do
+            curl -fsSL "$url" -o install.sh && grep -q "^VERSION=\"$V\"" install.sh && break
+            sleep 20
+          done
+          grep -q "^VERSION=\"$V\"" install.sh
+          cat install.sh | FORWARDIST_NO_OPEN=1 /bin/bash
+          test -d /Applications/Forwardist.app || test -d "$HOME/Applications/Forwardist.app"

@@ -12,6 +12,11 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install pytest==8.4.2
       - run: python -m pytest -q tests
+      - name: Shell scripts pass shellcheck and stay ASCII (macOS bash 3.2 misreads other bytes)
+        run: |
+          pip install shellcheck-py==0.10.0.1
+          shellcheck -s bash install.sh scripts/*.sh packaging/launcher.sh
+          if LC_ALL=C grep -nP '[^\x00-\x7F]' install.sh scripts/*.sh packaging/launcher.sh; then echo "non-ASCII in a shell script"; exit 1; fi
   mac-app:
     runs-on: macos-15
     steps:
@@ -24,3 +29,7 @@ jobs:
         run: build/Forwardist.app/Contents/Resources/python/arm64/bin/python3 -c "import ssl, sqlite3, smtplib, http.server, tarfile, plistlib; print(ssl.OPENSSL_VERSION)"
       - name: Setup page starts and answers
         run: scripts/smoke.sh build/Forwardist.app
+      - name: The one-line installer works with macOS's own bash
+        run: |
+          ditto -c -k --keepParent build/Forwardist.app Forwardist-test.zip
+          scripts/test_install.sh Forwardist-test.zip
