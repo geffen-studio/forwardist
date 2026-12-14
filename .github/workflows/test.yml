@@ -33,6 +33,15 @@ jobs:
         run: scripts/smoke.sh build/Forwardist.app
       - name: The signature is still intact after running the app
         run: codesign --verify --deep --strict build/Forwardist.app
+      - name: The reader's icon doesn't touch a signed program
+        run: |
+          cp /usr/bin/true /tmp/signed-tool && codesign -f -s - /tmp/signed-tool
+          before="$(codesign -dv /tmp/signed-tool 2>&1 | grep CDHash)"
+          osascript -l JavaScript -e 'function run(a){ObjC.import("AppKit");var i=$.NSImage.alloc.initWithContentsOfFile(a[0]);return $.NSWorkspace.sharedWorkspace.setIconForFileOptions(i,a[1],0)}' "$PWD/packaging/reader-icon.png" /tmp/signed-tool
+          xattr /tmp/signed-tool
+          codesign --verify --strict /tmp/signed-tool
+          test "$before" = "$(codesign -dv /tmp/signed-tool 2>&1 | grep CDHash)"
+          /tmp/signed-tool
       - name: The one-line installer works with macOS's own bash
         run: |
           ditto -c -k --keepParent build/Forwardist.app Forwardist-test.zip
