@@ -3,7 +3,7 @@
 set -euo pipefail
 APP="$1"; RES="$APP/Contents/Resources"; PY="$RES/python/$(uname -m)/bin/python3"; "$PY" -c pass 2>/dev/null || PY=python3
 tmp="$(mktemp -d)"; export HOME="$tmp" FORWARDIST_HOME="$tmp/Forwardist" FORWARDIST_GUI_MOCK=1 FORWARDIST_GUI_PORT=8899
-"$PY" "$RES/gui.py" > "$tmp/log" 2>&1 & pid=$!
+PYTHONDONTWRITEBYTECODE=1 "$PY" -B "$RES/gui.py" > "$tmp/log" 2>&1 & pid=$!
 trap 'kill $pid 2>/dev/null; rm -rf "$tmp"' EXIT
 for _ in $(seq 40); do grep -q 't=' "$tmp/log" 2>/dev/null && break; sleep 0.25; done
 tok="$(grep -o 't=[A-Za-z0-9_-]*' "$tmp/log" | head -1 | cut -d= -f2)"

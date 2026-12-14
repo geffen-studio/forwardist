@@ -9,7 +9,7 @@ sed "s/^SHA256=\"[^\"]*\"/SHA256=\"${sum}\"/" install.sh > "${TMPDIR:-/tmp}/fw-i
 app() { if [ -d /Applications/Forwardist.app ]; then echo /Applications/Forwardist.app; else echo "${HOME}/Applications/Forwardist.app"; fi; }
 for run in first-install update; do
   echo "== ${run}"
-  cat "${TMPDIR:-/tmp}/fw-install.sh" | FORWARDIST_ZIP="${zip}" FORWARDIST_NO_OPEN=1 /bin/bash
+  FORWARDIST_ZIP="${zip}" FORWARDIST_NO_OPEN=1 /bin/bash < "${TMPDIR:-/tmp}/fw-install.sh"   # stdin, like curl | bash
   codesign --verify --deep --strict "$(app)"
 done
 echo "== wrong checksum is refused with a clear message"

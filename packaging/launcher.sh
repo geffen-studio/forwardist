@@ -12,5 +12,7 @@ if [ ! -x "$PY" ]; then
     exit 0
   fi
 fi
-cd "$HOME" && /usr/bin/nohup "$PY" "$RES/gui.py" >/dev/null 2>&1 &
+# -B: never write cache files inside the app, which would break its signature.
+export PYTHONDONTWRITEBYTECODE=1
+cd "$HOME" && /usr/bin/nohup "$PY" -B "$RES/gui.py" >/dev/null 2>&1 &
 exit 0

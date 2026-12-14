@@ -5,6 +5,8 @@ on:
     inputs:
       version: {description: "Version to release, e.g. 1.0.0", required: true}
 permissions: {contents: read}
+env:
+  PYTHONDONTWRITEBYTECODE: "1"   # cache files inside the app would break its signature
 jobs:
   release:
     runs-on: macos-15
@@ -23,6 +25,8 @@ jobs:
       - run: scripts/bundle_python.sh
       - run: scripts/build_app.sh "$V" "$GITHUB_RUN_NUMBER"
       - run: scripts/smoke.sh build/Forwardist.app
+      - name: The signature is intact before packaging
+        run: codesign --verify --deep --strict build/Forwardist.app
       - name: Zip and DMG
         run: |
           mkdir -p dist
