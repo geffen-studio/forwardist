@@ -12,6 +12,8 @@ cp packaging/AppIcon.icns "$APP/Contents/Resources/"
 cp -R app/gui.py app/gui.html app/fonts app/engine "$APP/Contents/Resources/"
 mkdir -p "$APP/Contents/Resources/licenses" && cp -R packaging/licenses/. "$APP/Contents/Resources/licenses/" && cp LICENSE THIRD-PARTY-NOTICES.md "$APP/Contents/Resources/licenses/"
 if [ -d build/python ]; then mkdir -p "$APP/Contents/Resources/python"; cp -R build/python/arm64 build/python/x86_64 "$APP/Contents/Resources/python/"; fi
+# The open-source reader goes inside the app (pinned version, checksums checked), so setup downloads nothing
+python3 scripts/fetch_reader.py "$APP/Contents/Resources"
 # Release builds get the Google sign-in secret from the repository's Actions secrets (never in the source).
 if [ -n "${GOOGLE_CLIENT_SECRET:-}" ]; then
   python3 - "$APP/Contents/Resources/engine/relay.py" <<'PYEOF'

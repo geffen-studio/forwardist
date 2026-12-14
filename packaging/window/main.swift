@@ -46,7 +46,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         window.title = "Forwardist"
-        window.backgroundColor = NSColor(red: 0.04, green: 0.07, blue: 0.13, alpha: 1)
+        window.backgroundColor = .white
         window.minSize = NSSize(width: min(640, size.width), height: min(560, size.height))
         window.contentView = web
         window.delegate = self

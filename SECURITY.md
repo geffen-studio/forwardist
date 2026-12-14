@@ -14,5 +14,5 @@ Only the latest release gets security fixes.
 
 - Built on GitHub-hosted runners from a tagged commit, with a build attestation.
 - The bundled Python comes from python-build-standalone, pinned by SHA-256.
-- Forwardist Reader is downloaded at setup from its open-source project's own release (see THIRD-PARTY-NOTICES.md), pinned by version and SHA-256, and checked against its developer signature.
+- Forwardist Reader comes inside the app, taken at build time from its open-source project's own release (see THIRD-PARTY-NOTICES.md), pinned by version and SHA-256. Setup checks its developer signature before using it.
 - `install.sh` pins the SHA-256 of the release it installs.

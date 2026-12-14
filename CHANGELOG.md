@@ -7,7 +7,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Connect Gmail with **Sign in with Google** instead of an app password. Forwardist asks only for permission to send email; it can't read, change or delete your email. No 2-Step Verification or 16-letter password needed.
 - Emails are sent through the Gmail API. Setups that already use an app password keep working.
 - Removing Forwardist also asks Google to remove its permission.
-- Forwardist opens in its own window instead of a browser tab.
+- Forwardist opens in its own window instead of a browser tab, with a calm light look and the Mac's own font.
+- The reader now comes inside Forwardist: nothing extra to download during setup, and setup is 4 steps instead of 5.
+- Plainer wording throughout setup.
 - Calmer setup: the Mac check ticks item by item, every step ends on a clear "done" before you continue, nothing starts until you click, and Full Disk Access is one move (Settings and the folder open together).
 - Coming back from Settings checks access by itself and shows a clear result; the first read has its own screen.
 - Testers can install a pre-release with the one-line command by giving its version and checksum.

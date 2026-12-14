@@ -17,7 +17,7 @@
 }
 *{box-sizing:border-box}
 html{background:var(--night)}
-body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.5 "Archivo",-apple-system,BlinkMacSystemFont,sans-serif;font-stretch:100%;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 ::selection{background:var(--blue-tint);color:var(--blue)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:8px}
 input{caret-color:var(--blue)}
@@ -26,6 +26,20 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 #bg,#fxc{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none}
 #bg{z-index:0}
 #fxc{z-index:20}
+
+/* in Forwardist's own Mac window: no fake window or night sky, one light surface */
+html.app{background:#fff}
+.app #bg,.app .bar,.app .byline{display:none}
+.app .stage{padding:0;perspective:none}
+.app .win{max-width:none;padding:0;border-radius:0;background:none;box-shadow:none}
+.app .core{border-radius:0;min-height:100vh;background:#fff;box-shadow:none}
+.app .track{padding-top:26px}
+.app .route{background:linear-gradient(180deg,#f5f8fc,#eef3f9);box-shadow:inset 0 0 0 1px var(--line)}
+.app .node{color:var(--ink)}
+.app .node .ic{background:#fff;box-shadow:0 0 0 1px var(--line),0 10px 24px rgba(11,19,32,.08)}
+.app .node:nth-child(2) .ic{color:var(--green)}.app .node:nth-child(3) .ic,.app .node:nth-child(4) .ic{color:var(--blue)}
+.app .node span{color:var(--mute)}
+.app #intro{background:#04070d}
 
 /* window */
 .stage{position:relative;z-index:1;padding:44px 32px 28px;perspective:1800px}
@@ -37,7 +51,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .bar{height:56px;display:flex;align-items:center;gap:11px;padding:0 22px;border-bottom:1px solid var(--line);background:#f4f6f9}
 .mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(150deg,#2a8bff,#0a5fd0);color:#fff;display:grid;place-items:center;box-shadow:0 4px 12px rgba(10,111,224,.35),inset 0 1px 0 rgba(255,255,255,.35)}
 .mark svg.i{width:17px;height:17px;stroke-width:2.1}
-.name{font-weight:760;font-stretch:118%;font-size:17px;letter-spacing:-.01em}
+.name{font-weight:700;font-size:17px;letter-spacing:-.01em}
 .bar .ctx{margin-left:auto;font-size:13.5px;color:var(--mute);font-weight:550}
 .win.hold+.byline{opacity:0}
 .byline{transition:opacity .8s .4s;max-width:1140px;margin:18px auto 0;text-align:center;font-size:12.5px;color:rgba(200,214,232,.45);letter-spacing:.01em}
@@ -87,7 +101,7 @@ main.wide{display:block;padding:40px 48px 44px}
 .card .foot .sp{flex:1}
 .wide .card .body{padding:0 0 8px}
 .wide .card .foot{padding:18px 0 0}
-h1{font-size:44px;line-height:1.04;font-weight:760;font-stretch:104%;letter-spacing:-.028em;margin:0 0 14px;text-wrap:balance}
+h1{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif;font-size:36px;line-height:1.12;font-weight:700;letter-spacing:-.022em;margin:0 0 12px;text-wrap:balance}
 .lead{font-size:18px;color:var(--ink-2);max-width:56ch;margin:0 0 28px}
 p{margin:0 0 14px;max-width:62ch}
 .small{font-size:14px;color:var(--mute)}
@@ -297,7 +311,7 @@ p.consent{display:block;cursor:default;font-size:15px;max-width:680px}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:0 0 6px}
 .tile{border-radius:20px;padding:6px;background:rgba(11,19,32,.035);box-shadow:0 0 0 1px var(--line)}
 .tile>div{height:100%;border-radius:15px;background:#fff;padding:16px 20px;display:flex;align-items:center;gap:14px;box-shadow:0 1px 3px rgba(11,19,32,.06)}
-.tile .n{font-size:40px;font-weight:760;letter-spacing:-.02em;line-height:1;font-stretch:96%}
+.tile .n{font-size:40px;font-weight:700;letter-spacing:-.02em;line-height:1}
 .tile .l{font-size:13.5px;color:var(--mute);line-height:1.3}
 .odo{display:inline-flex;height:40px;overflow:hidden}
 .odo .col{display:flex;flex-direction:column;transition:transform 1.4s var(--ease)}
@@ -349,7 +363,7 @@ dialog[open]{animation:pop .45s var(--spring) both}
 @keyframes pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
 dialog::backdrop{background:rgba(4,7,13,.6);backdrop-filter:blur(6px)}
 dialog .in{padding:30px 32px 8px}
-dialog h2{margin:0 0 10px;font-size:24px;font-stretch:104%}
+dialog h2{margin:0 0 10px;font-size:24px}
 dialog ul{margin:6px 0 16px;padding-left:20px;font-size:15px;color:var(--ink-2)}
 dialog .foot{display:flex;justify-content:flex-end;gap:10px;padding:16px 32px 26px}
 
@@ -359,7 +373,7 @@ dialog .foot{display:flex;justify-content:flex-end;gap:10px;padding:16px 32px 26
 #intro .bub small{display:block;font-size:12px;font-weight:650;color:#1c9e42;margin-bottom:2px}
 #intro .bub.me{background:#d9fdd3;border-radius:21px 21px 7px 21px}
 #intro .ttl{position:absolute;left:0;right:0;top:50%;transform:translateY(-58%);text-align:center}
-#intro .word{font-size:min(15vw,188px);line-height:1;font-weight:780;letter-spacing:-.04em;white-space:nowrap}
+#intro .word{font-size:min(15vw,188px);line-height:1;font-weight:800;letter-spacing:-.045em;white-space:nowrap}
 #intro .word span{display:inline-block;opacity:0}
 #intro .sub{margin-top:26px;font-size:min(3.2vw,24px);color:#9fb0c5;opacity:0}
 #intro .sub b{color:#fff;font-weight:600}
@@ -446,6 +460,8 @@ dialog .foot{display:flex;justify-content:flex-end;gap:10px;padding:16px 32px 26
 <script>
 "use strict";
 const T = "__TOKEN__";
+const APP = new URLSearchParams(location.search).has("app");   // shown in Forwardist's own Mac window
+if (APP) document.documentElement.classList.add("app");
 const $ = (s, el = document) => el.querySelector(s);
 const ico = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -459,10 +475,10 @@ async function api(p, body) {
 }
 
 const STEPS = [
-  {id: "mac", t: "Check this Mac", d: "Mac checked"},
-  {id: "reader", t: "Install the reader", d: "Reader installed"},
+  {id: "mac", t: "Quick check", d: "All good"},
+  {id: "reader", t: "Add the reader", d: "Reader added", hidden: true},   // set up during the quick check
   {id: "access", t: "Allow access", d: "Access allowed"},
-  {id: "email", t: "Connect email", d: "Email connected"},
+  {id: "email", t: "Connect Gmail", d: "Gmail connected"},
   {id: "on", t: "Turn it on", d: "Turned on"},
 ];
 
@@ -524,11 +540,12 @@ function render() {
     else if (!started && !d[1] && !(S.status || {}).initialized && !busy) { key = "welcome"; m.className = "wide"; m.innerHTML = welcomeView(); $("#ctx").textContent = ""; }
     else {
       const first = d.indexOf(false);
-      const cur = view != null ? view : (first === -1 ? 4 : first);
+      let cur = view != null ? view : (first === -1 ? 4 : first);
+      if (cur === 1) cur = 0;   // the reader is set up during the quick check
       key = "step" + cur + (cur === 2 ? "f" + (d[2] ? 3 : note.access && note.access.kind === "err" ? 2 : fdaStage) : "") + (cur === 3 ? emailPart + (emailPart === "gmail" ? (busy === "google" ? "w" : (S.google && S.google.account) ? "c" : "") : "") + (S.test_sent && !S.test_confirmed && !note.emailEdit ? "t" : "") : "");
       m.className = "";
       m.innerHTML = trackView(d, first, cur) + `<section class="card" aria-live="polite">${stepView(cur, d)}</section>`;
-      $("#ctx").textContent = editing ? "Changing settings" : `Step ${cur + 1} of 5`;
+      $("#ctx").textContent = editing ? "Changing settings" : `Step ${cur ? cur : 1} of 4`;
       prevDone = d;
     }
   }
@@ -539,14 +556,16 @@ function render() {
 
 function trackView(d, first, cur) {
   const sub = [
-    d[0] ? `macOS ${esc(S.mac)}` : "",
-    d[1] ? "Installed and verified" : "",
-    d[2] ? "Messages readable" : "",
+    d[0] ? "Ready for Forwardist" : "",
+    d[1] ? "Checked and ready" : "",
+    d[2] ? "Chats can be read" : "",
     d[3] ? (S.test_skipped ? "Test email sent, not checked yet" : "Test email received") : "",
     d[4] ? "Running" : "",
   ];
-  if (cur === 0 && !macChecked) { d = d.slice(); d[0] = false; first = 0; }
+  d = d.slice(); d[0] = d[0] && d[1] && (cur !== 0 || macChecked);   // the quick check includes the reader
+  if (!d[0]) first = 0;
   return `<nav class="track" aria-label="Setup progress"><h2>Setup</h2>` + STEPS.map((s, i) => {
+    if (s.hidden) return "";
     const pop = prevDone && d[i] && !prevDone[i];
     const cls = ["cp", d[i] ? "done" : "", i === first ? "now" : "", i === cur ? "viewing" : "", d[i] ? "can" : "", pop ? "pop" : ""].join(" ");
     const sl = d[i] ? sub[i] : i === 0 && cur === 0 && !macChecked ? "Checking…" : i === 0 && S && (S.mac_ok === false || !S.whatsapp || S.arch_ok === false) ? "Needs attention" : i === first ? "Waiting for you" : "Not started";
@@ -559,7 +578,7 @@ function trackView(d, first, cur) {
 function routeHTML(cls = "", seg1 = "", seg2 = "") {
   const st = (S && S.status) || {};
   return `<div class="route ${cls}" data-s1="${seg1}" data-s2="${seg2}" role="img" aria-label="Messages on this Mac, to your Gmail, to your assistant's inbox"><canvas></canvas>
-    <div class="node"><span class="ic">${ico("chat")}</span><b>Your chats</b><span>on this Mac</span></div>
+    <div class="node"><span class="ic">${ico("chat")}</span><b>Your chats</b><span>on your Mac</span></div>
     <div class="node"><span class="ic">${ico("mail")}</span><b>Your Gmail</b><span>${esc(st.account || "sends the email")}</span></div>
     <div class="node"><span class="ic">${ico("inbox")}</span><b>Your assistant</b><span>${esc(st.dest || "gets it in their inbox")}</span></div>
   </div>`;
@@ -568,7 +587,7 @@ function routeHTML(cls = "", seg1 = "", seg2 = "") {
 function welcomeView() {
   return `<section class="card"><div class="body">
     <h1>Your messages, in your assistant's inbox</h1>
-    <p class="lead">New messages on this Mac are emailed to your assistant. It runs on this Mac only.</p>
+    <p class="lead">New messages are emailed to your assistant as they arrive. No account and no servers: just your Mac and your Gmail.</p>
     ${routeHTML()}
     <div class="need"><b>You'll need</b><span>${ico("mail")}A Gmail account</span><span>${ico("inbox")}Your assistant's email address</span></div>
   </div><div class="foot"><span class="small">About 5 minutes</span><span class="sp"></span><button class="btn" data-act="start">Get started<span class="ic">${ico("arrow")}</span></button></div></section>`;
@@ -591,41 +610,43 @@ function stepView(i, d) {
   const st = S.status || {};
   if (i === 0) {
     const pop = !seenMac; seenMac = true;
-    if (pop) setTimeout(() => { macChecked = true; if (S && !busy) render(); }, 2900);
-    const checking = !macChecked;
+    if (pop) setTimeout(() => { macChecked = true; if (S && busy !== "install") render(); }, 3700);
+    const checking = !macChecked || (!d[1] && busy === "install");
+    const rfail = !d[1] && busy !== "install" && note.reader && note.reader.kind === "err";
     const row = (ok, b, sp, k, extra = "") => `<li style="--d:${.6 + k * .8}s"><span class="badge ${ok ? "ok" : "no"}">${ico(ok ? "check" : "x")}</span><div><b>${b}</b><span class="res">${checking ? `<i class="wait">Checking…</i><i class="got">${sp}</i>` : sp}</span>${checking ? "" : extra}</div></li>`;
     const arch = S.arch === "arm64" ? "Apple silicon" : S.arch === "x86_64" ? "Intel" : esc(S.arch);
     const n = [S.mac_ok, S.whatsapp, S.arch_ok].filter(x => !x).length;
-    const title = checking ? "Checking this Mac" : d[0] ? "This Mac is ready" : n > 1 ? "This Mac needs a few things first" : "This Mac needs one thing first";
-    const lead = checking ? "Just a moment." : d[0] ? "Everything Forwardist needs is here." : "Fix what's marked below. This page checks again when you come back.";
+    const title = checking ? "A quick check" : d[0] && rfail ? "One more try" : d[0] ? "All good" : n > 1 ? "A few things first" : "One thing first";
+    const lead = checking ? "Making sure Forwardist can run here." : d[0] ? "Your Mac has everything Forwardist needs." : "Fix what's marked below. This page checks again when you come back.";
     return `<div class="body"><h1>${title}</h1>
       <p class="lead">${lead}</p>
       <ul class="checks ${checking ? "pop" : "settled"}">
-        ${row(S.mac_ok, "macOS " + esc(S.mac || "unknown"), S.mac_ok ? "Supported" : "Needs macOS 13 (Ventura) or newer. Update in System Settings › General › Software Update.", 0)}
-        ${row(S.whatsapp, "WhatsApp for Mac", S.whatsapp ? "Installed" : "Install the WhatsApp app and sign in. WhatsApp Web in a browser isn't enough.", 1, S.whatsapp || checking ? "" : `<p style="margin:10px 0 0">${btn("Get WhatsApp for Mac", "getWhatsApp", {cls: "sec", icon: "ext"})}</p>`)}
-        ${row(S.arch_ok, arch, S.arch_ok ? "Supported" : "This type of Mac isn't supported.", 2)}
-      </ul></div>` + foot("", checking ? "" : d[0] ? btn("Continue", "next", {after: "arrow"}) : btn("Check again", "recheck", {cls: "sec", icon: "refresh"}));
+        ${row(S.mac_ok, S.mac_ok ? "Up to date" : "macOS needs an update", S.mac_ok ? "Your Mac's system can run it" : "Forwardist needs macOS 13 (Ventura) or newer. Update in System Settings › General › Software Update.", 0)}
+        ${row(S.whatsapp, S.whatsapp ? "WhatsApp is here" : "WhatsApp isn't installed", S.whatsapp ? "That's where new messages come from" : "Install the WhatsApp app and sign in. WhatsApp Web in a browser isn't enough.", 1, S.whatsapp || checking ? "" : `<p style="margin:10px 0 0">${btn("Get WhatsApp for Mac", "getWhatsApp", {cls: "sec", icon: "ext"})}</p>`)}
+        ${row(S.arch_ok, S.arch_ok ? "Right kind of Mac" : arch + " isn't supported", S.arch_ok ? "Forwardist is built for it" : "This type of Mac isn't supported.", 2)}
+        ${d[0] || checking ? row(d[1] || checking, rfail ? "The reader didn't set up" : "Reader ready", rfail ? note.reader.html : "The small helper that reads new messages", 3) : ""}
+      </ul></div>` + foot("", checking ? "" : !d[0] ? btn("Check again", "recheck", {cls: "sec", icon: "refresh"}) : rfail ? btn("Try again", "install", {icon: "refresh"}) : btn("Continue", "next", {after: "arrow"}));
   }
   if (i === 1) {
     const failed = note.reader && note.reader.kind === "err";
     if (d[1]) return `<div class="body"><h1>Reader added</h1>
-      ${doneHTML("Downloaded and checked", "Its signature matched, so it's the real thing.")}
+      ${doneHTML("Checked and ready", "It's the genuine reader, exactly as published.")}
       <details class="more"><summary>Details</summary><dl class="label"><dt>Name</dt><dd>Forwardist Reader · open source, MIT licence</dd><dt>What it does</dt><dd>Reads new WhatsApp messages on this Mac. It can't send or change anything.</dd></dl></details>
       </div>` + foot("", btn("Continue", "next", {after: "arrow"}));
     return `<div class="body"><h1>${failed ? "The reader didn't install" : "Add the reader"}</h1>
-      <p class="lead">A small open-source helper that reads your chats on this Mac. It can't send or change anything.</p>
-      <div class="rdcard"><span class="rdi big">${READER_ICON}</span><div><b>Forwardist Reader</b><span>About 5 MB · checked before it's installed</span></div></div>
+      <p class="lead">A small helper that reads new messages. It can't send, change or delete anything.</p>
+      <div class="rdcard"><span class="rdi big">${READER_ICON}</span><div><b>Forwardist Reader</b><span>Free and open source · checked before it's added</span></div></div>
       ${noteHTML("reader")}</div>` + foot("", btn(failed ? "Try again" : "Add the reader", "install", {busyLabel: "Adding…"}));
   }
   if (i === 2) {
     const err = note.access && note.access.kind === "err";
     const blocked = err && /blocked|Full Disk Access|not permitted/i.test(note.access.raw || "");
     if (busy === "import") return `<div class="body"><h1>Reading your chats for the first time</h1>
-      <p class="lead">This usually takes less than a minute. Nothing is sent yet.</p>
+      <p class="lead">Usually under a minute. Nothing is sent yet.</p>
       <div class="readbar" aria-hidden="true"><i></i></div>
       <p class="small" data-elapsed>Working…</p></div>` + foot("", "");
     if (d[2]) return `<div class="body"><h1>Your chats can be read</h1>
-      ${doneHTML("Access allowed", "That was the only permission Forwardist needs.")}
+      ${doneHTML("Access allowed", "That's the only permission Forwardist needs.")}
       </div>` + foot("", btn("Continue", "next", {after: "arrow"}));
     const demo = (cls) => `<div class="demo ${cls}" aria-hidden="true">
         <div class="fnd"><div class="tb"><i></i><i></i><i></i><em>Forwardist</em></div><div class="file"><span class="rdi">${READER_ICON}</span>Forwardist Reader</div></div>
@@ -641,10 +662,10 @@ function stepView(i, d) {
       <p class="lead">In Settings, <b>Forwardist Reader</b> should be in the list with its switch on, like this. Not in the list? Drag it in from the folder.</p>
       ${demo("s2 err")}</div>` + foot(btn("Open them again", "fda", {cls: "link"}), btn("Check again", "import", {icon: "refresh"}));
     if (!openedSettings) return `<div class="body"><h1>Let the reader see your chats</h1>
-      <p class="lead">macOS asks for your OK once. Click below: Settings and a folder open side by side. Drag <b>Forwardist Reader</b> from the folder into the list.</p>
+      <p class="lead">Your Mac asks for your OK once. Click below, then drag <b>Forwardist Reader</b> from the folder into the list.</p>
       ${demo("s1")}${noteHTML("access")}</div>` + foot("", btn("Open Settings and the folder", "fda", {icon: "ext"}));
     return `<div class="body"><h1>Drag Forwardist Reader into the list</h1>
-      <p class="lead">From the folder into the <b>Full Disk Access</b> list in Settings. Then come back here. We'll check by ourselves.</p>
+      <p class="lead">From the folder into the list in Settings, then come back here. Forwardist checks by itself.</p>
       ${demo("s1")}${noteHTML("access")}</div>` + foot(btn("Open them again", "fda", {cls: "link"}), btn("Check now", "import", {icon: "check"}));
   }
   if (i === 3) {
@@ -815,14 +836,14 @@ function readForm() {
 }
 const EMAIL = /^[^@\s"]+@[^@\s"]+\.[^@\s"]+$/;
 const ACT = {
-  start() { started = true; view = 0; render(); },
+  start() { started = true; view = 0; render(); if (!flags()[1] && !busy) ACT.install(); },
   next() { view = null; note = {}; render(); },
   async recheck() { busy = "recheck"; render(); await refresh(); busy = null; render(); },
   getWhatsApp() { api("/api/open-url", {url: "https://www.whatsapp.com/download"}); },
-  install() { busy = "install"; view = 1; job("/api/install-reader", {}, "reader", "Downloading and checking the reader…"); },
+  install() { busy = "install"; view = 0; delete note.reader; job("/api/install-reader", {}, "reader", null); },
   fda() { api("/api/open-fda", {what: "both"}); openedSettings = true; leftAt = Date.now(); delete note.access; render(); },
   import() { busy = "import"; view = 2; delete note.access; job("/api/import", {}, "access", null); },
-  prevStep() { readForm(); const first = flags().indexOf(false); const cur = view != null ? view : (first === -1 ? 4 : first); view = Math.max(0, cur - 1); if (view === 3) emailPart = "dest"; note = {}; render(); },
+  prevStep() { readForm(); const first = flags().indexOf(false); const cur = view != null ? view : (first === -1 ? 4 : first); view = Math.max(0, cur - 1); if (view === 1) view = 0; if (view === 3) emailPart = "dest"; note = {}; render(); },
   toGmail() { readForm(); delete note.email; emailPart = "gmail"; render(); },
   google() { busy = "google"; delete note.email; delete note.googleSwitch; job("/api/google", {}, "email", null).then(() => { if (quietCancel) { quietCancel = false; delete note.email; render(); } }); },
   googleAgain() { api("/api/google-again"); },
@@ -886,6 +907,7 @@ const FX = (() => {
   let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const bg = $("#bg"), bx = bg.getContext("2d"), fc = $("#fxc"), fx = fc.getContext("2d");
   let VW = 0, VH = 0, DPR = 1, FX = 1;
+  const BLEND = APP ? "source-over" : "lighter";
   function size() {
     VW = innerWidth; VH = innerHeight; DPR = Math.min(devicePixelRatio || 1, 2);
     bg.width = Math.round(VW / 4); bg.height = Math.round(VH / 4);
@@ -926,7 +948,7 @@ const FX = (() => {
     const c = r.c; if (!r.segs) return;
     c.clearRect(0, 0, r.w, r.h);
     const rt = t - r.t0, paused = r.el.classList.contains("paused"), state = [r.el.dataset.s1, r.el.dataset.s2];
-    c.strokeStyle = "rgba(120,160,210,.06)"; c.lineWidth = 1;
+    c.strokeStyle = APP ? "rgba(20,40,80,.05)" : "rgba(120,160,210,.06)"; c.lineWidth = 1;
     const off = (rt * 16) % 28; for (let x = -off; x < r.w; x += 28) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, r.h); c.stroke(); }
     for (let y = 14; y < r.h; y += 28) { c.beginPath(); c.moveTo(0, y); c.lineTo(r.w, y); c.stroke(); }
     r.segs.forEach((s, i) => {
@@ -934,12 +956,12 @@ const FX = (() => {
       c.save(); c.beginPath(); c.moveTo(s.a.x, s.a.y); c.bezierCurveTo(s.b.x, s.b.y, s.c.x, s.c.y, s.d.x, s.d.y);
       if (bad) { c.setLineDash([7, 8]); c.lineDashOffset = -rt * 20; c.strokeStyle = bad === "bad" ? "rgba(255,110,96,.85)" : "rgba(255,180,80,.85)"; c.lineWidth = 2.4; c.stroke(); }
       else { const g = c.createLinearGradient(s.a.x, s.a.y, s.d.x, s.d.y); g.addColorStop(0, paused ? "rgba(150,165,185,.35)" : i ? "rgba(90,176,255,.7)" : "rgba(48,209,88,.7)"); g.addColorStop(1, paused ? "rgba(150,165,185,.35)" : i ? "rgba(10,132,255,.7)" : "rgba(90,176,255,.7)"); c.strokeStyle = g; c.lineWidth = 2; c.stroke();
-        if (!paused) { c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgba(90,176,255,.1)"; c.lineWidth = 10; c.stroke(); } }
+        if (!paused) { c.globalCompositeOperation = BLEND; c.strokeStyle = "rgba(90,176,255,.1)"; c.lineWidth = 10; c.stroke(); } }
       c.restore();
       if (bad) { const m = cub(s, .5), k = (rt % 1.4) / 1.4; c.fillStyle = bad === "bad" ? "#ff6e60" : "#ffb450"; c.beginPath(); c.arc(m.x, m.y, 7, 0, 7); c.fill(); c.strokeStyle = c.fillStyle; c.globalAlpha = 1 - k; c.lineWidth = 2; c.beginPath(); c.arc(m.x, m.y, 7 + 16 * eo(k), 0, 7); c.stroke(); c.globalAlpha = 1; }
     });
     if (paused || RM) return;
-    c.globalCompositeOperation = "lighter";
+    c.globalCompositeOperation = BLEND;
     r.flow.forEach(f => { const s = r.segs[f.seg]; if (state[f.seg]) return; const u = (f.o + rt * f.s) % 1, p = cub(s, u), a = Math.sin(u * Math.PI); c.fillStyle = `rgba(${f.seg ? "140,200,255" : "140,240,170"},${.55 * a})`; c.beginPath(); c.arc(p.x, p.y + f.j * a, f.r, 0, 7); c.fill(); });
     const per = 2.6, n = Math.floor(rt / per), ph = rt - n * per;
     const blocked = state[0] ? 0 : state[1] ? 1 : 2;
@@ -947,12 +969,12 @@ const FX = (() => {
     legs.forEach(([a, b], i) => {
       if (i >= blocked) return; const u = P(ph, a, b); if (u <= 0 || u >= 1) return;
       const s = r.segs[i], e = eio(u);
-      for (let k = 1; k < 22; k++) { const q = cub(s, cl(e - k * .014)); c.fillStyle = `rgba(150,205,255,${(1 - k / 22) * .55})`; c.beginPath(); c.arc(q.x, q.y, L(5.5, .6, k / 22), 0, 7); c.fill(); }
+      for (let k = 1; k < 22; k++) { const q = cub(s, cl(e - k * .014)); c.fillStyle = APP ? `rgba(42,139,255,${(1 - k / 22) * .45})` : `rgba(150,205,255,${(1 - k / 22) * .55})`; c.beginPath(); c.arc(q.x, q.y, L(5.5, .6, k / 22), 0, 7); c.fill(); }
       const p = cub(s, e); glow(c, p.x, p.y, 42, "120,190,255", .6);
       c.globalCompositeOperation = "source-over";
       c.save(); c.translate(p.x, p.y); c.fillStyle = "#eef6ff"; rr(c, -15, -10.5, 30, 21, 5); c.fill();
       c.strokeStyle = "#0a84ff"; c.lineWidth = 1.7; rr(c, -9.5, -6, 19, 12, 2.5); c.stroke(); c.beginPath(); c.moveTo(-8.5, -4.5); c.lineTo(0, 1.8); c.lineTo(8.5, -4.5); c.stroke(); c.restore();
-      c.globalCompositeOperation = "lighter";
+      c.globalCompositeOperation = BLEND;
     });
     if (blocked === 2) { const k = P(ph, 2.35, 2.6) > 0 ? P(ph, 2.35, 3.2) : P(ph + per, 2.35, 3.2); if (k > 0 && k < 1) { glow(c, r.end.x, r.end.y, L(40, 120, k), "90,176,255", .6 * (1 - k)); c.strokeStyle = `rgba(90,176,255,${1 - k})`; c.lineWidth = 2; c.beginPath(); c.arc(r.end.x, r.end.y, L(r.end.r + 4, r.end.r + 48, eo(k)), 0, 7); c.stroke(); } }
     const lk = 1 - Math.abs(ph - .15) / .4; if (lk > 0) glow(c, r.start.x, r.start.y, 80, "48,209,88", .45 * lk);
@@ -1035,7 +1057,7 @@ const FX = (() => {
       if (rt < b.t0) return;
       b.d.style.opacity = Math.min(P(rt, b.t0, b.t0 + .3), 1 - P(u, .9, 1));
       b.d.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) rotate(${Math.sin(a) * 8 * (1 - e)}deg) scale(${b.z * L(1, .05, P(u, .6, 1))})`;
-      b.d.style.filter = `blur(${(Math.abs(1 - b.z) * 6 + P(u, .7, 1) * 5).toFixed(1)}px)`; b.d.style.zIndex = Math.round(b.z * 10);
+      b.d.style.zIndex = Math.round(b.z * 10);
       if (u > .55) for (let k = 1; k < 12; k++) { const uu = P(rt - k * .02, b.t0, b.t0 + b.dur), ee = uu ** 3 * .55 + eio(uu) * .45, rr2 = b.r0 * M * (1 - ee), aa = b.a0 + b.spin * ee; fx.fillStyle = `rgba(120,195,255,${(1 - k / 12) * .5 * P(u, .55, .8)})`; fx.beginPath(); fx.arc(C.x + Math.cos(aa) * rr2 * 1.1, C.y + Math.sin(aa) * rr2 * .55, L(5, 1, k / 12), 0, 7); fx.fill(); }
     });
     const core = inCore / it.bubs.length, fade = 1 - P(rt, 2.4, 3.2);
@@ -1043,6 +1065,7 @@ const FX = (() => {
     fx.restore();
     it.flash.style.opacity = Math.min(eo(P(rt, 2.15, 2.4)), 1 - eo(P(rt, 2.4, 3.3)));
     const sweep = L(-2, 12, P(rt, 2.8, 4.1)), out = P(rt, 3.9, 4.6);
+    if (APP) it.el.style.backgroundColor = `rgba(4,7,13,${1 - eo(P(rt, 3.7, 4.6))})`;
     it.letters.forEach((s, i) => {
       const u = P(rt, 2.3 + i * .05, 3.3 + i * .05), e = ex(u), gl = Math.max(0, 1 - Math.abs(i - sweep) / 1.6);
       s.style.opacity = e; s.style.transform = `translateY(${L(90, 0, e)}px) scale(${L(1.4, 1, e)})`; s.style.filter = `blur(${L(22, 0, e).toFixed(1)}px)`;

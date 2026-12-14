@@ -177,6 +177,12 @@ def job_install_reader():
     arch = platform.machine()
     if arch not in ASSETS: return False, "unsupported Mac type: %s" % arch
     asset, sha = ASSETS[arch]
+    bundled = os.path.join(RES, "reader", "arm64" if arch == "arm64" else "x86_64", "wacrawl")
+    if os.path.exists(bundled):   # release builds carry the reader inside the app: nothing to download
+        data = open(bundled, "rb").read()
+        lic = os.path.join(RES, "reader", "LICENSE")
+        lic_text = open(lic, "rb").read() if os.path.exists(lic) else b""
+        return place_reader(data, lic_text)
     with tempfile.TemporaryDirectory() as td:
         tgz = os.path.join(td, "w.tgz")
         c, _, err = sh(["/usr/bin/curl", "-fsSL", "--max-time", "300", "-o", tgz, URL.format(v=READER_VERSION, a=asset)], timeout=320)
@@ -189,6 +195,9 @@ def job_install_reader():
             data = t.extractfile(m).read()
             lic = next((m for m in t.getmembers() if os.path.basename(m.name) == "LICENSE" and m.isfile()), None)
             lic_text = t.extractfile(lic).read() if lic else b""
+    return place_reader(data, lic_text)
+
+def place_reader(data, lic_text):
     os.makedirs(os.path.dirname(READER), mode=0o700, exist_ok=True)
     if lic_text:   # MIT: its licence travels with every copy
         os.makedirs(os.path.dirname(READER_LICENSE), mode=0o700, exist_ok=True)
@@ -447,7 +456,7 @@ def show(url):
     """Open the page in Forwardist's own window; fall back to the default browser."""
     if os.path.exists(WINDOW) and os.access(WINDOW, os.X_OK) and not os.environ.get("FORWARDIST_BROWSER"):
         try:
-            subprocess.Popen([WINDOW, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); return
+            subprocess.Popen([WINDOW, url + "&app=1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); return
         except OSError:
             pass
     subprocess.Popen(["/usr/bin/open", url])
