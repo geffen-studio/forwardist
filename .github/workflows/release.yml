@@ -9,7 +9,9 @@ env:
   PYTHONDONTWRITEBYTECODE: "1"   # cache files inside the app would break its signature
 jobs:
   release:
-    runs-on: macos-15
+    # Intel runner: GitHub's Apple-silicon Macs are short on capacity right now. The app is built
+    # for both kinds of Mac either way (both Pythons, both window binaries, both readers).
+    runs-on: macos-15-intel
     permissions:
       contents: write        # create the release, update install.sh
       id-token: write        # build attestations
