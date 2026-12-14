@@ -11,7 +11,7 @@ REPO="geffen-studio/forwardist"
 VERSION="1.0.3"
 SHA256="165f9818e5b568bfef054d31f0070d24696f2ed251c50223550ae01f929e8bfc"   # set by the release workflow for each version
 
-DMG_PAGE="https://github.com/${REPO}/releases/latest"
+DMG_PAGE="https://github.com/${REPO}/releases"
 HELP_PAGE="https://github.com/${REPO}/issues/new/choose"
 step="starting"
 

@@ -48,6 +48,7 @@ jobs:
           name: Forwardist ${{ env.V }}
           files: dist/*
           generate_release_notes: true
+          prerelease: ${{ contains(env.V, '-') }}
       - name: Pin the new checksum in install.sh
         run: |
           SUM=$(shasum -a 256 "dist/Forwardist-$V.zip" | cut -d' ' -f1)

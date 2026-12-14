@@ -1,5 +1,9 @@
 # Changelog
 
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org). Versions 1.0.0 to 1.0.3 are pre-releases made while testing on real Macs.
+
+## Unreleased
+
 ## 1.0.3
 
 - Fixed: setup could stay on "Reading WhatsApp for the first time" after the read had finished (seen on macOS 27), and then wrongly say the switch wasn't on.

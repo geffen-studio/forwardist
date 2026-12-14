@@ -8,7 +8,7 @@
   <a href="https://github.com/geffen-studio/forwardist/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/geffen-studio/forwardist/actions/workflows/test.yml/badge.svg"></a>
   <a href="https://github.com/geffen-studio/forwardist/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/geffen-studio/forwardist/actions/workflows/codeql.yml/badge.svg"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/geffen-studio/forwardist"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/geffen-studio/forwardist/badge"></a>
-  <a href="https://github.com/geffen-studio/forwardist/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/geffen-studio/forwardist"></a>
+  <a href="https://github.com/geffen-studio/forwardist/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/geffen-studio/forwardist?include_prereleases"></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-blue"></a>
 </p>
 
@@ -22,7 +22,7 @@ curl -fsSL https://raw.githubusercontent.com/geffen-studio/forwardist/main/insta
 
 It downloads the latest release, checks its SHA-256, copies Forwardist into Applications and opens it.
 
-Prefer a disk image? Download the **.dmg** file from the [latest release](https://github.com/geffen-studio/forwardist/releases/latest), drag the app into Applications and open it. The first time, macOS asks you to allow it: **System Settings › Privacy & Security › Open Anyway**. Forwardist is open source and signed ad hoc, not with a paid Apple developer account.
+Prefer a disk image? Download the **.dmg** file from the [latest release](https://github.com/geffen-studio/forwardist/releases), drag the app into Applications and open it. The first time, macOS asks you to allow it: **System Settings › Privacy & Security › Open Anyway**. Forwardist is open source and signed ad hoc, not with a paid Apple developer account.
 
 Setup then takes about five minutes, one step at a time.
 
@@ -62,7 +62,7 @@ Everything happens on your Mac. Forwardist has no server and collects nothing. T
 
 ## Questions
 
-**How do I update?** Run the install command again, or download the new `.dmg` from the [latest release](https://github.com/geffen-studio/forwardist/releases/latest). Your settings, the saved app password and the reader's Full Disk Access stay as they are.
+**How do I update?** Run the install command again, or download the new `.dmg` from the [latest release](https://github.com/geffen-studio/forwardist/releases). Your settings, the saved app password and the reader's Full Disk Access stay as they are.
 
 **What if my Mac is asleep or off?** Nothing is lost. New messages wait and go out after it wakes.
 
