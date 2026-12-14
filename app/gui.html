@@ -507,6 +507,7 @@ function ago(sec) {
   if (m < 1) return "just now"; if (m < 60) return m + " min ago";
   const h = Math.round(m / 60); return h < 24 ? h + (h === 1 ? " hour ago" : " hours ago") : Math.round(h / 24) + " days ago";
 }
+const fmtBytes = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB";
 const clock = sec => new Date(sec * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
 const isoSec = iso => iso ? Date.parse(iso.slice(0, 19) + "Z") / 1000 : null;
 
@@ -767,6 +768,8 @@ function advancedView() {
         <p>Forwardist keeps the text of what it sends, so nothing is ever sent twice. It can tidy up older text for you.</p>
         <div class="seg-ctl" role="group" aria-label="Keep a copy of sent messages">${keep.map(([d, l]) => `<button data-keep="${d}" aria-pressed="${a.keep_sent_days === d}" ${busy ? "disabled" : ""}>${l}</button>`).join("")}</div>
         ${a.keep_sent_days ? `<div class="soft">${ico("info")}<span>Text older than ${a.keep_sent_days} days is cleared from this Mac. Your assistant still has its emails, and WhatsApp itself isn't touched.</span></div>` : ""}</li>
+      <li><h3>Space on this Mac</h3>
+        <p>Forwardist keeps its own copy of your chats, made by the reader, so it never touches WhatsApp's files. It's about the size of WhatsApp's own data${(S.status || {}).disk_bytes ? `: <b>${fmtBytes(S.status.disk_bytes)}</b> right now` : ""}. Removing Forwardist deletes it.</p></li>
       ${fv ? `<li><div class="fv"><span class="badge ${fv === "on" ? "ok" : "wait"}">${ico(fv === "on" ? "shield" : "info")}</span><div>
         <h3>${fv === "on" ? "Your Mac's disk is protected" : "A tip to protect your Mac"}</h3>
         <p>${fv === "on" ? "FileVault is on, so your messages and everything this app keeps are encrypted if your Mac is ever lost." : "Turning on FileVault encrypts your Mac's disk, so your messages stay private even if the Mac is lost or stolen. It takes a minute to switch on and then works quietly in the background."}</p>

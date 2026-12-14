@@ -888,6 +888,8 @@ def status_dict(r):
          "last_error": led.meta("last_error"), "archive_last_import": None, "archive_error": None,
          "reader_present": bool(cfg.get("reader")) and os.path.exists(cfg["reader"]), "agents": {}, "keychain": False,
          "auth": "google" if uses_google(cfg) else "app-password"}
+    d["disk_bytes"] = sum(os.path.getsize(p) for p in (cfg["archive"], cfg["archive"] + "-wal", cfg["ledger"], cfg["ledger"] + "-wal")
+                          if os.path.exists(p))
     d["advanced"] = {"hide_codes": bool(cfg.get("redact_sensitive", True)), "groups": "group" in (cfg.get("scope") or []),
                      "keep_sent_days": int(cfg.get("keep_sent_days") or 0)}
     d["recent"] = [{"t": r_["t"], "n": r_["n_items"], "state": r_["state"]} for r_ in led.db.execute(
