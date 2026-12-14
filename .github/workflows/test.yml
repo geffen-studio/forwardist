@@ -28,7 +28,7 @@ jobs:
       - name: Build and sign ad hoc
         run: scripts/build_app.sh "$(cat VERSION)" "$GITHUB_RUN_NUMBER"
       - name: The bundled Python has everything Forwardist imports
-        run: build/Forwardist.app/Contents/Resources/python/arm64/bin/python3 -c "import ssl, sqlite3, smtplib, http.server, tarfile, plistlib; print(ssl.OPENSSL_VERSION)"
+        run: build/Forwardist.app/Contents/Resources/python/$(uname -m)/bin/python3 -c "import ssl, sqlite3, smtplib, http.server, tarfile, plistlib, urllib.request; print(ssl.OPENSSL_VERSION)"
       - name: Setup page starts and answers
         run: scripts/smoke.sh build/Forwardist.app
       - name: The signature is still intact after running the app
