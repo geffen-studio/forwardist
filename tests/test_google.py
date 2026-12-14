@@ -107,3 +107,11 @@ def test_google_token_validation():
         relay.store_google_token("me@gmail.com", "bad token with spaces")
     with pytest.raises(RelayError):
         relay.store_google_token("not-an-email", "1//" + "a" * 40)
+
+
+def test_rate_limit_403_is_temporary_not_a_sign_in_problem():
+    body = {"error": {"errors": [{"reason": "userRateLimitExceeded"}], "status": "PERMISSION_DENIED"}}
+    api = GmailApi({}, post=FakeGoogle(send=(403, body)))
+    api.login("me@gmail.com", "1//r")
+    with pytest.raises(smtplib.SMTPDataError):
+        api.data(b"x")

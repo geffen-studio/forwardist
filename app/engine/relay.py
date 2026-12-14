@@ -199,6 +199,9 @@ class GmailApi:
                           {"Authorization": "Bearer " + self.token, "Content-Type": "application/json"}, self.cfg.get("smtp_timeout", 30))
         if st == 200 and j.get("id"):
             return 250, ("gmail-api id=%s" % j["id"]).encode()
+        reasons = " ".join(e.get("reason", "") for e in ((j.get("error") or {}).get("errors") or []) if isinstance(e, dict))
+        if st in (403, 429) and re.search(r"rate|quota|limit", reasons, re.I):
+            raise smtplib.SMTPDataError(st, ("gmail api busy (%s)" % reasons).encode())   # slow down; stays queued
         if st in (401, 403):
             raise smtplib.SMTPAuthenticationError(535, ("gmail api %s" % st).encode())
         raise smtplib.SMTPDataError(st, ("gmail api %s" % st).encode())   # 429/5xx: stays queued, retried next run
