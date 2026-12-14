@@ -245,7 +245,9 @@ def job_import():
 DONE_PAGE = """<!doctype html><meta charset="utf-8"><title>Forwardist</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1220;color:#e8eef8;font:16px -apple-system,system-ui,sans-serif}
 main{max-width:420px;padding:32px;text-align:center}h1{font-size:24px;margin:0 0 8px}p{color:#9fb0c8;line-height:1.5;margin:0}</style>
-<main><h1>%s</h1><p>%s</p></main>"""
+<main><h1>%s</h1><p>%s</p><p id="c" style="margin-top:14px;font-size:14px;opacity:.7"></p></main>
+<script>let n=30;const c=document.getElementById("c");(function t(){if(n<=0){window.close();c.textContent="You can close this tab.";return}
+c.textContent="This tab closes in "+n+"s";n--;setTimeout(t,1000)})()</script>"""
 
 def job_google():
     """Google sign-in: open Google's page in the browser, wait for it to come back to this Mac, keep the result in Keychain."""
@@ -295,7 +297,16 @@ def job_google():
     c, out, err = relay("set-google-token", "--account", email, "--stdin", stdin=refresh + "\n")
     if c != 0: return False, err_text(out, err)
     GOOGLE["account"] = email
+    bring_to_front()
     return True, "connected"
+
+def bring_to_front():
+    """After the browser part, take the user straight back to Forwardist's window."""
+    try:
+        url = open(URL_FILE).read().strip()
+    except OSError:
+        return
+    if os.path.exists(WINDOW): show(url)
 
 def google_saved(account):
     if MOCK: return True
@@ -406,7 +417,6 @@ class H(http.server.BaseHTTPRequestHandler):
             acct, dest = (body.get("account") or "").strip(), (body.get("dest") or "").strip()
             pw, days = body.get("password") or "", 7 if body.get("backfill") == "7" else 0
             if not (EMAIL_RE.match(acct) and EMAIL_RE.match(dest)): res = {"ok": False, "msg": "bad-email"}
-            elif acct.lower() == dest.lower(): res = {"ok": False, "msg": "same-email"}
             else: res["started"] = start_job("save", job_save, acct, dest, pw, days)
         elif p == "/api/enable":
             res["started"] = start_job("enable", job_enable) if body.get("ack") is True else False

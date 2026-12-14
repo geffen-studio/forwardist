@@ -335,9 +335,10 @@ class GeneralizedTests(Base):
         with self.assertRaises(RelayError): relay.store_password("a@b.com", "too short")
         with self.assertRaises(RelayError): relay.store_password('x"@b.com', "abcd efgh ijkl mnop")
 
-    def test_cli_init_rejects_same_or_bad_address(self):
-        self.assertEqual(relay.main(["init", "--account", "a@gmail.com", "--dest", "a@gmail.com", "--backfill-days", "0"]), 2)
+    def test_cli_init_rejects_bad_address(self):
+        # sending to the same Gmail is allowed: some assistants read that very inbox
         self.assertEqual(relay.main(["init", "--account", "nope", "--dest", "x@y.com", "--backfill-days", "0"]), 2)
+        self.assertEqual(relay.main(["init", "--account", "a@gmail.com", "--dest", "nope", "--backfill-days", "0"]), 2)
 
 
 class StatusTests(Base):

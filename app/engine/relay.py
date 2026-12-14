@@ -956,14 +956,12 @@ def main(argv=None):
         if a.cmd == "init":
             for v, what in ((a.account, "--account"), (a.dest, "--dest")):
                 if not EMAIL_RE.match(v): raise RelayError("config", "invalid email for %s" % what)
-            if a.account.lower() == a.dest.lower(): raise RelayError("config", "destination must differ from the sending account")
             cfg["scope"] = a.scope.split(","); cfg["auth"] = a.auth; r.cfg = cfg
             r.init(a.account, a.backfill_days, dest=a.dest); cfg["backfill_days"] = a.backfill_days; cfg["dest"] = a.dest; save_cfg(cfg)
             print("initialised; backfill queued but NOT sent. Next: set-password, test-email, dry-run, enable")
         elif a.cmd == "configure":
             for v, what in ((a.account, "--account"), (a.dest, "--dest")):
                 if not EMAIL_RE.match(v): raise RelayError("config", "invalid email for %s" % what)
-            if a.account.lower() == a.dest.lower(): raise RelayError("config", "destination must differ from the sending account")
             cfg["account"], cfg["dest"] = a.account, a.dest
             if a.auth: cfg["auth"] = a.auth
             save_cfg(cfg); print("saved")
