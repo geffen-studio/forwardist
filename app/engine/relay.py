@@ -500,7 +500,9 @@ class Relay:
         with led.txn(commit=commit):
             wm = int(led.meta("rowid_wm", "0"))
             seen = lambda k: led.db.execute("select 1 from items where item_key=?", (k,)).fetchone()
-            items = [i for i in self._new_items(arc, wm, first_run_cutoff) if not seen(i["key"])]
+            start = led.meta("start_ts")
+            cutoff = first_run_cutoff if first_run_cutoff is not None else int(start) if start else None
+            items = [i for i in self._new_items(arc, wm, cutoff) if not seen(i["key"])]
             fups, new_rev_wm = self._followups(arc, led)
             items += [i for i in fups if not seen(i["key"])]
             for i in items:
@@ -837,6 +839,9 @@ class Relay:
             # start from now: mark everything currently in the archive as seen
             with led.txn():
                 led.set_meta("rowid_wm", arc.max_rowid()); led.set_meta("rev_wm", arc.db.execute("select coalesce(max(id),0) from message_revisions").fetchone()[0])
+                # ...and by time as well: the archive may be older than this moment (setup spread
+                # over a day, say), and what arrived in between is not "new" to the user
+                led.set_meta("start_ts", int(self.now()))
         else:
             self.discover(arc, commit=True, first_run_cutoff=cutoff, force=True)
         led.set_meta("initialized", 1); led.set_meta("enabled", 0)
@@ -995,7 +1000,9 @@ def main(argv=None):
             if not a.yes:
                 print("Enabling sends WhatsApp message content (incl. other people's, and groups) to %s via Gmail %s." % (r.dest(), cfg["account"]))
                 if input("Type ENABLE to confirm: ") != "ENABLE": return 1
-            r.ledger.set_meta("enabled", 1)
+            if r.ledger.meta("start_ts") and not r.ledger.meta("turned_on"):
+                r.ledger.set_meta("start_ts", int(time.time()))      # "start from now" means from turning on
+            r.ledger.set_meta("turned_on", 1); r.ledger.set_meta("enabled", 1)
         elif a.cmd == "disable": r.ledger.set_meta("enabled", 0)
         elif a.cmd == "ack-source":
             arc = Archive(cfg["archive"]); r.ledger.set_meta("store_identity", arc.state("merge_source_store_identity") or ""); r.ledger.set_meta("msg_count", arc.count())

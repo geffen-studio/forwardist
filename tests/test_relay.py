@@ -58,8 +58,11 @@ class Base(unittest.TestCase):
     def go(self, r, enable=True):
         if enable: r.ledger.set_meta("enabled", 1)
         return r.run()
-    def init(self, days=7, r=None):
-        r = r or self.relay(); r.init("sender@gmail.com", days); return r
+    def init(self, days=7, r=None, live_start=False):
+        r = r or self.relay(); r.init("sender@gmail.com", days)
+        # the fixtures stamp "new" messages a little before NOW; pretend it was turned on a day ago
+        if days == 0 and not live_start: r.ledger.set_meta("start_ts", NOW - 86400)
+        return r
     def content(self): return [m for m in FakeSMTP.sent if "ALERT" not in m["Subject"]]
     def bodies(self): return [m.get_content().replace("\r\n", "\n") for m in FakeSMTP.sent]
 
@@ -468,3 +471,20 @@ class TestSenderCommand(unittest.TestCase):
         import plistlib
         p = plistlib.loads(relay.plist("x", ["a"], 60, "/tmp/l"))
         self.assertEqual(p["AssociatedBundleIdentifiers"], ["studio.geffen.forwardist"])
+
+
+class TestStartFromNow(Base):
+    def test_messages_from_before_turning_on_are_not_new(self):
+        # the archive can be a day old when setup finishes; what arrived in between is not sent
+        self.chat("1@s.whatsapp.net"); self.msg("seen", ts=NOW - 2 * 86400)
+        r = self.init(days=0, live_start=True)
+        self.msg("yesterday", text="while setup was unfinished", ts=NOW - 3600)
+        self.msg("fresh", text="after turning on", ts=NOW + 5)
+        self.clock[0] = NOW + 60; self.go(r)
+        b = "\n".join(self.bodies())
+        self.assertIn("after turning on", b); self.assertNotIn("while setup was unfinished", b)
+
+    def test_a_chosen_backfill_is_not_cut_short(self):
+        self.chat("1@s.whatsapp.net"); self.msg("old", text="three days back", ts=NOW - 3 * 86400)
+        r = self.init(days=7); self.go(r)
+        self.assertIn("three days back", "\n".join(self.bodies()))
