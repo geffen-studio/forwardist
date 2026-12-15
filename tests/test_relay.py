@@ -1,5 +1,6 @@
 """Tests: fake reader archive + fake SMTP. No real WhatsApp data. Run: python3 -m unittest -v"""
 import io, os, shutil, smtplib, sqlite3, tempfile, time, unittest, email, datetime as dt
+import unittest.mock
 from email import policy
 import relay
 from relay import Relay, RelayError
@@ -450,3 +451,20 @@ class TestGoogleSending(Base):
         self.go(r)
         self.assertEqual(r.ledger.db.execute("select state from batches").fetchone()[0], "pending")
         self.assertTrue(r.ledger.meta("last_error").startswith("smtp|"))
+
+
+class TestSenderCommand(unittest.TestCase):
+    def test_launcher_is_named_forwardist_and_runs_the_engine(self):
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(relay, "BASE", d):
+            cmd = relay.sender_command()
+            self.assertEqual(os.path.basename(cmd[0]), "Forwardist")
+            self.assertEqual(cmd[1:], ["run"])
+            body = open(cmd[0]).read()
+            self.assertTrue(body.startswith("#!/bin/sh\n"))
+            self.assertIn(relay.SELF, body)
+            self.assertTrue(os.access(cmd[0], os.X_OK))
+
+    def test_agents_are_attributed_to_the_app(self):
+        import plistlib
+        p = plistlib.loads(relay.plist("x", ["a"], 60, "/tmp/l"))
+        self.assertEqual(p["AssociatedBundleIdentifiers"], ["studio.geffen.forwardist"])

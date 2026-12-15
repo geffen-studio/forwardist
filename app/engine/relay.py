@@ -5,7 +5,7 @@ Privilege split: only the signed wacrawl binary (launchd job "import") holds Ful
 This script reads its own copy of the archive (BASE/archive/messages.db) (plain file, no special permission) and refuses to send
 unless the archive was refreshed recently. Stdlib only, Python 3.9+.
 """
-import argparse, contextlib, datetime as dt, fcntl, getpass, hashlib, json, os, plistlib, re, signal
+import argparse, shlex, contextlib, datetime as dt, fcntl, getpass, hashlib, json, os, plistlib, re, signal
 import base64, smtplib, sqlite3, ssl, subprocess, sys, time, urllib.error, urllib.request, uuid
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from email.message import EmailMessage
@@ -852,9 +852,24 @@ def save_cfg(cfg):
 def plist(label, args, interval, log):
     return plistlib.dumps({"Label": label, "ProgramArguments": args, "StartInterval": interval, "RunAtLoad": True,
                            "ProcessType": "Background", "Nice": 10, "LowPriorityIO": True, "StandardOutPath": log, "StandardErrorPath": log,
-                           "EnvironmentVariables": {"PATH": "/usr/bin:/bin"}})
+                           "EnvironmentVariables": {"PATH": "/usr/bin:/bin"},
+                           "AssociatedBundleIdentifiers": [BUNDLE_ID]})
 
 AGENTS = ("local.forwardist.import", "local.forwardist.send")
+BUNDLE_ID = "studio.geffen.forwardist"
+
+def sender_command():
+    """How launchd starts the sender. macOS names a background item after the program it
+    starts, so go through a small launcher called Forwardist rather than a bare python3."""
+    py = sys.executable or "/usr/bin/python3"
+    path = os.path.join(BASE, "bin", "Forwardist")
+    try:
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        with open(path + ".tmp", "w") as f: f.write("#!/bin/sh\nexec %s %s \"$@\"\n" % (shlex.quote(py), shlex.quote(SELF)))
+        os.chmod(path + ".tmp", 0o700); os.replace(path + ".tmp", path)
+        return [path, "run"]
+    except OSError:
+        return [py, SELF, "run"]
 
 def store_password(acct, pw):
     """Store the Gmail app password in the login Keychain without putting it on any command line."""
@@ -1026,7 +1041,7 @@ def install(cfg):
     la = os.path.join(HOME, "Library", "LaunchAgents"); os.makedirs(la, exist_ok=True)
     logd = os.path.join(BASE, "logs"); os.makedirs(logd, mode=0o700, exist_ok=True)
     specs = {AGENTS[0]: ([cfg["reader"], "--json", "--db", cfg["archive"], "import"], cfg["import_interval_s"], os.path.join(logd, "import.log")),
-             AGENTS[1]: ([sys.executable or "/usr/bin/python3", SELF, "run"], cfg["send_interval_s"], os.path.join(logd, "send.log"))}
+             AGENTS[1]: (sender_command(), cfg["send_interval_s"], os.path.join(logd, "send.log"))}
     for label, (args, iv, log) in specs.items():
         path = os.path.join(la, label + ".plist")
         with open(path, "wb") as f: f.write(plist(label, args, iv, log))

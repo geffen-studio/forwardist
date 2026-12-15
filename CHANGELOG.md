@@ -10,6 +10,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Forwardist opens in its own window instead of a browser tab, with a calm light look and the Mac's own font.
 - The reader now comes inside Forwardist: nothing extra to download during setup, and setup is 4 steps instead of 5.
 - Plainer wording throughout setup.
+- Plainer wording on the status page, in Advanced settings, and when removing Forwardist.
+- macOS now lists the background task as Forwardist instead of python3.
 - The last Gmail step asks how your assistant reads email: in your own Gmail (nothing to type) or at its own address.
 - The test-email screen tells you what to ask your assistant to look for.
 - After signing in with Google, the browser tab closes itself and Forwardist comes back to the front.
