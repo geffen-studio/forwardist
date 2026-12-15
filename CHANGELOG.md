@@ -12,6 +12,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Plainer wording throughout setup.
 - Plainer wording on the status page, in Advanced settings, and when removing Forwardist.
 - macOS now lists the background task as Forwardist instead of python3.
+- A large chat history no longer stalls forwarding: a slow read is left to finish instead of being stopped and retried, and Forwardist rests between reads so it is not busy all the time.
+- Switching to another Gmail removes the old sign-in from this Mac and ends it at Google.
+- Forwardist Reader has a friendly icon in Finder instead of the black "exec" one.
+- Says so plainly when the Mac is almost out of disk space.
+- Problem emails and notifications are written in plain words.
+- After an update, background tasks that are already on are brought up to date by themselves.
+- The disk image is opened and tested before every release.
+- New launch film and animation showing the 1.1 app.
 - "Start from now" really starts from the moment you turn Forwardist on, even if setup was spread over several days.
 - The last Gmail step asks how your assistant reads email: in your own Gmail (nothing to type) or at its own address.
 - The test-email screen tells you what to ask your assistant to look for.

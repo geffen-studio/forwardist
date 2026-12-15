@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/media/hero.gif" alt="Forwardist: WhatsApp messages swirl into an inbox, then the setup window opens" width="760"></p>
+<p align="center"><img src="docs/media/hero.gif" alt="Forwardist: chat messages spiral into the Forwardist name, then the welcome screen opens" width="760"></p>
 
 <h1 align="center">Forwardist</h1>
 <p align="center"><b>New WhatsApp messages on your Mac, emailed to your assistant.</b><br>Runs on your Mac only. No account, no server, no subscription.</p>
@@ -54,7 +54,7 @@ WhatsApp for Mac ──read──▶ Forwardist Reader ──▶ Forwardist ─�
 - **Forwardist** batches new messages and sends them from your Gmail over an encrypted connection. You connect Gmail with Google's own sign-in, which gives Forwardist permission to send email only: it can't read, change or delete your email. The sign-in is kept in your Mac's Keychain, never in a file.
 - Two background tasks run while your Mac is awake. When it sleeps, messages wait and go out after it wakes.
 
-<p align="center"><img src="docs/media/status.png" alt="The status screen: messages travelling from WhatsApp to Gmail to the assistant" width="760"></p>
+<p align="center"><img src="docs/media/status.png" alt="The status screen: messages travelling from your chats to Gmail to the assistant" width="760"></p>
 
 ## Privacy
 
