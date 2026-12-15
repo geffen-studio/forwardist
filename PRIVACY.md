@@ -22,3 +22,5 @@ Older setups that used a Gmail app password keep it in the Keychain the same way
 **What it never does:** send anything anywhere except the address you chose, change or delete anything in WhatsApp, or phone home.
 
 **Removing it** deletes all of the above from your Mac. Emails already delivered stay in your assistant's inbox.
+
+**Questions:** write to Geffen Studio at thegeffenstudio@gmail.com, or open an issue on [GitHub](https://github.com/geffen-studio/forwardist/issues).

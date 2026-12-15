@@ -20,6 +20,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - After an update, background tasks that are already on are brought up to date by themselves.
 - The disk image is opened and tested before every release.
 - New launch film and animation showing the 1.1 app.
+- A small website (home page and privacy policy) is ready in `site/`; `scripts/build_site.py` builds it.
 - "Start from now" really starts from the moment you turn Forwardist on, even if setup was spread over several days.
 - The last Gmail step asks how your assistant reads email: in your own Gmail (nothing to type) or at its own address.
 - The test-email screen tells you what to ask your assistant to look for.

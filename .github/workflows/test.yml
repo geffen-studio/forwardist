@@ -14,6 +14,8 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install pytest==8.4.2
       - run: python -m pytest -q tests
+      - name: The website (home page and privacy policy) builds
+        run: python scripts/build_site.py && grep -q "Limited Use" build/site/privacy.html && grep -q 'href="privacy.html"' build/site/index.html
       - name: Shell scripts pass shellcheck and stay ASCII (macOS bash 3.2 misreads other bytes)
         run: |
           pip install shellcheck-py==0.10.0.1
