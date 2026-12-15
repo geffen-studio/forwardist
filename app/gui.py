@@ -102,6 +102,7 @@ def reader_ok():
     if not os.path.exists(READER): return False
     c, out, _ = sh([READER, "--version"], timeout=20)
     if c != 0 or out != READER_VERSION: return False
+    if sh(["/usr/bin/codesign", "--verify", READER], timeout=60)[0] != 0: return False   # every byte still as signed
     c, _, err = sh(["/usr/bin/codesign", "-dv", READER], timeout=20)
     return ("TeamIdentifier=%s" % TEAM_ID) in err
 
@@ -215,6 +216,16 @@ def place_reader(data, lic_text):
     with open(tmp, "wb") as f: f.write(data)
     os.chmod(tmp, 0o755); os.replace(tmp, READER)   # same path every time keeps the Full Disk Access grant
     if not reader_ok(): return False, "installed file failed the version/signature check"
+    icon = os.path.join(RES, "reader-icon.png")
+    if os.path.exists(WINDOW) and os.path.exists(icon):
+        # A friendlier face than the black "exec" icon when the person looks for it in Finder.
+        # The icon lives beside the file's contents, so the developer's signature still covers every byte
+        # of the program; if anything about it stops checking out, go back to the plain file.
+        sh([WINDOW, "--set-icon", icon, READER], timeout=20)
+        if not reader_ok():
+            with open(tmp, "wb") as f: f.write(data)
+            os.chmod(tmp, 0o755); os.replace(tmp, READER)
+            if not reader_ok(): return False, "installed file failed the version/signature check"
     return True, "installed"
 
 def job_import():

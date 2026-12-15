@@ -24,4 +24,15 @@ if [ -x "$win" ]; then
   out="$(perl -e 'alarm 60; exec @ARGV' "$win" --selftest "http://127.0.0.1:8899/?t=$tok")"; echo "$out"
   grep -q "selftest: loaded Forwardist" <<<"$out"
 fi
+# the reader gets a friendly Finder icon at setup; it must still verify, identify and run afterwards
+f="$RES/reader/$(uname -m)/wacrawl"
+if [ -x "$win" ] && [ -f "$f" ] && command -v codesign >/dev/null 2>&1; then
+  cp "$f" "$tmp/Forwardist Reader"; chmod 755 "$tmp/Forwardist Reader"
+  "$win" --set-icon "$RES/reader-icon.png" "$tmp/Forwardist Reader"
+  xattr "$tmp/Forwardist Reader" | grep -q "com.apple.FinderInfo"
+  codesign --verify "$tmp/Forwardist Reader"
+  codesign -dv "$tmp/Forwardist Reader" 2>&1 | grep -q "TeamIdentifier=FWJYW4S8P8"
+  [ "$("$tmp/Forwardist Reader" --version)" != "" ]
+  echo "reader icon: set, signature intact, still runs"
+fi
 echo "smoke ok"

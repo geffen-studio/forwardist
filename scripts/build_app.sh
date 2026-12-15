@@ -34,6 +34,7 @@ if command -v swiftc >/dev/null 2>&1; then
   for a in arm64 x86_64; do swiftc -O -target "$a-apple-macos13" packaging/window/main.swift -o "build/window/$a"; done
   lipo -create build/window/arm64 build/window/x86_64 -output "$APP/Contents/MacOS/ForwardistWindow"
 fi
+cp packaging/reader-icon.png "$APP/Contents/Resources/reader-icon.png"
 find "$APP" -name __pycache__ -prune -exec rm -rf {} +
 if command -v codesign >/dev/null 2>&1; then codesign --force --deep --sign - "$APP"; codesign --verify --deep --strict "$APP"; fi
 echo "built $APP ($VERSION)"

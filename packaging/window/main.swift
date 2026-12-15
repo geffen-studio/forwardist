@@ -3,10 +3,17 @@
 //
 //   ForwardistWindow <url>             open the window (or bring the open one to the front)
 //   ForwardistWindow --selftest <url>  load the page, exit 0 when it loaded (used by CI)
+//   ForwardistWindow --set-icon <image> <file>   give a file a Finder icon
 import AppKit
 import WebKit
 
 let args = CommandLine.arguments
+// ForwardistWindow --set-icon <image> <file>: give a file a friendly Finder icon, then exit.
+// Used for the reader, which would otherwise show as a black "exec" file in Finder and in Settings.
+if args.count == 4, args[1] == "--set-icon" {
+    guard let image = NSImage(contentsOfFile: args[2]) else { print("set-icon: cannot read the image"); exit(1) }
+    exit(NSWorkspace.shared.setIcon(image, forFile: args[3], options: []) ? 0 : 1)
+}
 let selfTest = args.contains("--selftest")
 func pageURL() -> URL {
     guard let raw = args.last, let u = URL(string: raw), u.scheme == "http", u.host == "127.0.0.1" else {
