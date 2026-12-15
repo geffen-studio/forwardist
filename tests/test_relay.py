@@ -63,7 +63,9 @@ class Base(unittest.TestCase):
         # the fixtures stamp "new" messages a little before NOW; pretend it was turned on a day ago
         if days == 0 and not live_start: r.ledger.set_meta("start_ts", NOW - 86400)
         return r
-    def content(self): return [m for m in FakeSMTP.sent if "ALERT" not in m["Subject"]]
+    def content(self): return [m for m in FakeSMTP.sent if "Needs a look" not in m["Subject"]]
+    def alerted(self, kind):   # the person is told in plain words; the kind is in the log
+        return bool(self.alerts) and ("ALERT %s" % kind) in open(self.cfg["log"]).read()
     def bodies(self): return [m.get_content().replace("\r\n", "\n") for m in FakeSMTP.sent]
 
 class TestContent(Base):
@@ -123,7 +125,7 @@ class TestDiscovery(Base):
         self.chat("1@s.whatsapp.net"); r = self.init(days=0)
         self.set_sync(NOW - 6 * 3600); self.msg("x", ts=NOW - 5 * 3600)
         self.assertEqual(self.go(r), 2); self.assertEqual(self.content(), [])   # stale archive: no new content sent
-        self.assertTrue(any("stale-sync" in a for a in self.alerts))
+        self.assertTrue(self.alerted("stale-sync"))
         self.set_sync(NOW - 30); self.assertEqual(self.go(r), 0); self.assertIn("id=x", self.bodies()[-1])
 
     def test_dry_run_writes_nothing(self):
@@ -273,7 +275,7 @@ class TestFailures(Base):
 
     def test_auth_failure_notifies_locally_no_email(self):
         self.chat("1@s.whatsapp.net"); self.msg("a"); r = self.init(); FakeSMTP.auth_fail = True
-        self.assertEqual(self.go(r), 2); self.assertTrue(any("auth" in a for a in self.alerts)); self.assertEqual(FakeSMTP.sent, [])
+        self.assertEqual(self.go(r), 2); self.assertTrue(self.alerted("auth")); self.assertEqual(FakeSMTP.sent, [])
         self.assertEqual(r.ledger.db.execute("select state from batches").fetchone()[0], "pending")
 
     def test_crash_after_send_resends_same_message_id(self):
@@ -293,19 +295,19 @@ class TestFailures(Base):
     def test_schema_break(self):
         self.chat("1@s.whatsapp.net"); r = self.init(days=0)
         self.a.execute("alter table messages rename column event_id to eid")
-        self.assertEqual(self.go(r), 2); self.assertTrue(any("schema-break" in a for a in self.alerts))
+        self.assertEqual(self.go(r), 2); self.assertTrue(self.alerted("schema-break"))
 
     def test_account_switch_stops(self):
         self.chat("1@s.whatsapp.net"); r = self.init(days=0)
         self.a.execute("update sync_state set value='store-B' where key='merge_source_store_identity'"); self.msg("x")
-        self.assertEqual(self.go(r), 2); self.assertEqual(self.content(), []); self.assertTrue(any("source-identity" in a for a in self.alerts))
+        self.assertEqual(self.go(r), 2); self.assertEqual(self.content(), []); self.assertTrue(self.alerted("source-identity"))
 
     def test_source_missing_and_implausible_drop(self):
         self.chat("1@s.whatsapp.net")
         for i in range(20): self.msg("m%d" % i)
         r = self.init(days=0); self.a.execute("delete from messages where rowid>3")
-        self.assertEqual(self.go(r), 2); self.assertTrue(any("implausible" in a for a in self.alerts))
-        os.remove(self.arc_path); self.assertEqual(self.go(r), 2); self.assertTrue(any("source-missing" in a for a in self.alerts))
+        self.assertEqual(self.go(r), 2); self.assertTrue(self.alerted("implausible"))
+        os.remove(self.arc_path); self.assertEqual(self.go(r), 2); self.assertTrue(self.alerted("source-missing"))
 
     def test_disabled_queues_but_never_sends(self):
         self.chat("1@s.whatsapp.net"); self.msg("a"); r = self.init(); self.assertEqual(r.run(), 0); self.assertEqual(FakeSMTP.sent, [])
@@ -314,7 +316,7 @@ class TestFailures(Base):
         self.chat("1@s.whatsapp.net"); self.msg("secret-body", text="TOPSECRET"); r = self.init(); r.ledger.set_meta("enabled", 1)
         self.a.execute("update sync_state set value='store-B' where key='merge_source_store_identity'")
         r.run(); r.run()
-        alerts = [m for m in FakeSMTP.sent if "ALERT" in m["Subject"]]
+        alerts = [m for m in FakeSMTP.sent if "Needs a look" in m["Subject"]]
         self.assertEqual(len(alerts), 1); self.assertNotIn("TOPSECRET", alerts[0].get_content())
 
     def test_files_are_private(self):
@@ -488,3 +490,66 @@ class TestStartFromNow(Base):
         self.chat("1@s.whatsapp.net"); self.msg("old", text="three days back", ts=NOW - 3 * 86400)
         r = self.init(days=7); self.go(r)
         self.assertIn("three days back", "\n".join(self.bodies()))
+
+
+class TestImportPacing(Base):
+    """The reader re-reads the whole history each time; a large one must not be killed or hammered."""
+    def setUp(self):
+        super().setUp(); self.chat("1@s.whatsapp.net"); self.r = self.init(days=0); self.kicks = []
+        self.r.start_import = lambda: self.kicks.append(1)
+    def touch(self, age): t = time.time() - age; os.utime(self.cfg["archive"], (t, t))
+    def meta(self, k): return int(float(self.r.ledger.meta(k, "0") or 0))
+
+    def test_rest_grows_with_how_long_an_import_takes(self):
+        self.assertEqual(self.r.import_gap(30), 900)            # small history: every 15 minutes, as before
+        self.assertEqual(self.r.import_gap(7 * 60), 21 * 60)    # a 7 minute import rests 21
+        self.assertEqual(self.r.import_gap(40 * 60), 3600)      # never more than an hour
+
+    def test_not_started_again_too_soon_after_a_long_import(self):
+        self.r.ledger.set_meta("import_started", int(time.time()) - 1500); self.touch(600)   # ran 15 min, ended 10 min ago
+        self.r.schedule_import(False)
+        self.assertEqual(self.kicks, []); self.assertAlmostEqual(self.meta("import_last_s"), 900, delta=5)
+
+    def test_started_when_due_and_only_once(self):
+        self.r.ledger.set_meta("import_started", int(time.time()) - 2000); self.touch(1900)  # ran ~100s, ended ~32 min ago
+        self.r.schedule_import(False); self.r.schedule_import(True); self.r.schedule_import(True)
+        self.assertEqual(len(self.kicks), 1)
+
+    def test_a_quick_import_nobody_saw_running_still_gets_a_next_one(self):
+        self.touch(1000); self.r.schedule_import(False)
+        self.assertEqual(len(self.kicks), 1)
+
+    def test_one_started_by_launchd_is_timed_too(self):
+        self.r.schedule_import(True)
+        self.assertAlmostEqual(self.meta("import_started"), time.time(), delta=5); self.assertEqual(self.kicks, [])
+
+    def _watchdog(self, etime, idle):
+        self.cfg["reader"] = "/x/reader"; self.touch(idle); killed = []
+        def run(cmd, **kw):
+            out = "4242\n" if "pgrep" in cmd[0] else etime
+            return type("R", (), {"stdout": out, "returncode": 0})()
+        with unittest.mock.patch.object(relay.subprocess, "run", run), unittest.mock.patch.object(relay.os, "kill", lambda pid, sig: killed.append(pid)):
+            self.r.watchdog_import()
+        return killed
+
+    def test_slow_but_working_import_is_left_alone(self):
+        self.assertEqual(self._watchdog("45:00", idle=20), [])
+
+    def test_import_that_stopped_writing_is_killed(self):
+        self.assertEqual(self._watchdog("25:00", idle=700), [4242])
+
+    def test_no_import_runs_for_ever(self):
+        self.assertEqual(self._watchdog("03:10:00", idle=5), [4242])
+
+    def test_short_import_is_never_touched(self):
+        self.assertEqual(self._watchdog("05:00", idle=900), [])
+
+    def test_stale_limit_allows_for_a_slow_reader(self):
+        arc = relay.Archive(self.cfg["archive"]); self.set_sync(NOW - 80 * 60); self.a.commit()
+        with self.assertRaises(relay.RelayError): self.r.check_source(arc)                 # fast reader: 80 minutes is stale
+        self.r.ledger.set_meta("import_last_s", 20 * 60); self.r.check_source(arc)         # 20 minute imports: it is not
+
+    def test_low_disk_is_said_plainly(self):
+        self.cfg["min_free_bytes"] = 10 ** 15
+        self.go(self.r)
+        self.assertIn("disk|", self.r.ledger.meta("last_error"))

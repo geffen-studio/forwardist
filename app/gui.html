@@ -766,6 +766,8 @@ function stepView(i, d) {
   }
 }
 
+// how often chats are read: about 15 minutes, longer when there is a lot of history to go through
+function every(st) { const m = Math.max(15, Math.ceil(((st && st.cadence_s) || 900) / 300) * 5); return m >= 60 ? "an hour" : m + " minutes"; }
 function problem(st) {
   const le = st.last_error; if (!le || !st.enabled) return null;
   const kind = le.split("|")[0];
@@ -773,6 +775,7 @@ function problem(st) {
   if (kind === "auth") return st.auth === "google" ? {seg: 2, kind: "bad", t: "Sign in to Google again", p: "Google ended Forwardist's permission to send. Messages are waiting and nothing is lost.", act: ["Sign in again", "reauth"]}
     : {seg: 2, kind: "bad", t: "Gmail stopped accepting the app password", p: "Messages are waiting in the queue. Sign in with Google to fix it for good.", act: ["Sign in with Google", "reauth"]};
   if (kind === "smtp") return {seg: 2, kind: "warn", t: "Couldn't reach Gmail", p: "Probably the internet connection. Messages are waiting and will go out by themselves.", act: null};
+  if (kind === "disk") return {seg: 1, kind: "warn", t: "This Mac is almost out of space", p: "Forwardist needs about 1 GB free to keep reading your chats. Free up some space and it carries on by itself. Nothing is lost.", act: null};
   if (kind === "source-identity") return {seg: 1, kind: "bad", t: "Is this still you?", p: "The chats on this Mac look like they belong to a different account now. Forwarding stopped to be safe, and nothing was sent.", act: ["Yes, it's me. Continue", "ack"]};
   return {seg: 1, kind: "warn", t: "Something needs a look", p: esc(le.split("|")[1] || kind), act: null};
 }
@@ -788,7 +791,7 @@ function statusView() {
   const pending = (b.pending || 0) + (b.sending || 0);
   const state = !st.enabled ? `<span class="st pill paused"><i></i>Paused</span>` : pr ? `<span class="st pill ${pr.kind}"><i></i>${pr.kind === "bad" ? "Stopped" : "Delayed"}</span>` : `<span class="st pill ok"><i></i>Working</span>`;
   const head = justDone ? "You're all set" : !st.enabled ? "Forwarding is paused" : pr ? pr.t : pending ? "New messages are on their way" : "Your assistant is up to date";
-  const sub = justDone ? "New messages will reach your assistant within about 15 minutes." : !st.enabled ? "New messages wait on this Mac until you resume." : pr ? pr.p : pending ? `${pending} waiting to send. ${pending === 1 ? "It goes" : "They go"} out within about 15 minutes.` : `Last delivery ${ago(st.last_run_ok)} · Chats checked ${ago(isoSec(st.archive_last_import))}`;
+  const sub = justDone ? `New messages will reach your assistant within about ${every(st)}.` : !st.enabled ? "New messages wait on this Mac until you resume." : pr ? pr.p : pending ? `${pending} waiting to send. ${pending === 1 ? "It goes" : "They go"} out within about ${every(st)}.` : `Last delivery ${ago(st.last_run_ok)} · Chats checked ${ago(isoSec(st.archive_last_import))}`;
   const ev = (st.recent || []).length ? `<ul class="events">${st.recent.map(e => `<li class="${e.state === "sent" ? "" : "pend"}"><span class="t">${clock(e.t)}</span><span class="d"></span><div><b>${e.state === "sent" ? "Delivered" : "Waiting to send"}</b><span> · ${e.n} message${e.n === 1 ? "" : "s"}</span></div></li>`).join("")}</ul>` : `<p class="empty">Nothing yet. Deliveries appear here as new messages come in.</p>`;
   const sent = b.sent || 0;
   const big = justDone ? `<svg class="bigcheck" viewBox="0 0 84 84" fill="none" aria-hidden="true"><circle cx="42" cy="42" r="38" stroke="#30d158" stroke-width="5" stroke-linecap="round" transform="rotate(-90 42 42)"/><path d="M26 43l11 11 22-24" stroke="#30d158" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>` : "";

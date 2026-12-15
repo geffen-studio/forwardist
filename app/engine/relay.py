@@ -5,7 +5,7 @@ Privilege split: only the signed wacrawl binary (launchd job "import") holds Ful
 This script reads its own copy of the archive (BASE/archive/messages.db) (plain file, no special permission) and refuses to send
 unless the archive was refreshed recently. Stdlib only, Python 3.9+.
 """
-import argparse, shlex, contextlib, datetime as dt, fcntl, getpass, hashlib, json, os, plistlib, re, signal
+import argparse, shutil, shlex, contextlib, datetime as dt, fcntl, getpass, hashlib, json, os, plistlib, re, signal
 import base64, smtplib, sqlite3, ssl, subprocess, sys, time, urllib.error, urllib.request, uuid
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from email.message import EmailMessage
@@ -38,7 +38,10 @@ DEFAULTS = {
     "reader": os.path.join(BASE, "bin", "Forwardist Reader"),   # wacrawl, installed under our name
     "log": os.path.join(BASE, "logs", "relay.log"),
     "max_sync_age_s": 40 * 60,
-    "max_import_runtime_s": 20 * 60,
+    "max_import_runtime_s": 20 * 60,   # past this, an import that has stopped writing is treated as hung
+    "import_stall_s": 10 * 60,         # "stopped writing": the archive has not changed for this long
+    "import_hard_cap_s": 3 * 3600,     # never let one import run longer than this
+    "min_free_bytes": 1024 ** 3,       # below this much free disk, stop and say so instead of failing oddly
     "batch_max_items": 200,
     "batch_max_chars": 50_000,
     "smtp_host": "smtp.gmail.com", "smtp_port": 587, "smtp_timeout": 30,
@@ -443,6 +446,18 @@ ITEM_COLS = ("m.rowid as rid, m.event_id, m.chat_jid, coalesce(nullif(c.name,'')
 
 
 # ---------- relay ----------
+PROBLEMS = (
+    (("stale-sync", "import-hang", "reader", "source-missing"), "Forwardist can't read your chats right now."),
+    (("disk",), "This Mac is almost out of space, so Forwardist has stopped for now."),
+    (("source-identity",), "The chats on this Mac look like a different account, so Forwardist stopped to be safe."),
+    (("auth",), "Forwardist needs you to sign in to Google again."),
+    (("smtp",), "Forwardist couldn't reach Gmail."),
+)
+def plain_problem(kind):
+    for kinds, text in PROBLEMS:
+        if any(kind.startswith(k) for k in kinds): return text
+    return "Forwardist has stopped and needs a look."
+
 class Relay:
     def __init__(self, cfg, get_password=None, smtp_factory=None, notify=None, hooks=None, now=None):
         global SENSITIVE_ON
@@ -674,13 +689,15 @@ class Relay:
         if row and self.now() - row["last_sent"] < self.cfg["alert_interval_s"]:
             return
         led.db.execute("insert into alerts values(?,?) on conflict(key) do update set last_sent=excluded.last_sent", (kind, int(self.now())))
-        self.notify("Forwardist", "%s: %s" % (kind, text))
+        plain = plain_problem(kind)
+        self.notify("Forwardist", plain)
         if kind in ("smtp", "auth") or not self.cfg["account"] or not self.cfg.get("dest"):
             return   # email alert impossible/pointless; notification + log only
         try:
             m = EmailMessage()
-            m["From"], m["To"], m["Subject"] = self.cfg["account"], self.dest(), "[Forwardist ALERT] %s" % kind
-            m.set_content("Forwardist problem: %s\n%s\nNo message content is included in alerts.\n" % (kind, clean(text, 200)))
+            m["From"], m["To"], m["Subject"] = self.cfg["account"], self.dest(), "[Forwardist] Needs a look"
+            m.set_content("%s\n\nOpen Forwardist on the Mac to see what to do. Nothing is lost: messages wait and go out once this is fixed.\n\n"
+                          "None of your messages are in this email.\n\nDetails for support: %s: %s\n" % (plain, kind, clean(text, 200)))
             self._smtp_send(m, self.cfg["account"], self.get_password(self.cfg["account"]))
         except Exception as e:
             self.log("alert email failed: %s" % type(e).__name__)
@@ -693,8 +710,10 @@ class Relay:
             age = self.now() - dt.datetime.strptime(last[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc).timestamp()
         except Exception:
             raise RelayError("stale-sync", "archive has no valid last_import_at")
-        if age > self.cfg["max_sync_age_s"]:
-            raise RelayError("stale-sync", "archive last refreshed %d min ago (limit %d)" % (age // 60, self.cfg["max_sync_age_s"] // 60))
+        last_s = float(led.meta("import_last_s", "0") or 0)
+        limit = self.cfg["max_sync_age_s"] + (self.import_gap(last_s) - self.cfg["import_interval_s"]) + 2 * last_s
+        if age > limit:
+            raise RelayError("stale-sync", "archive last refreshed %d min ago (limit %d)" % (age // 60, limit // 60))
         if led.meta("last_seen_import") != last:
             led.set_meta("last_seen_import", last); led.set_meta("hang_kills", 0)     # an import completed: hang streak over
         ident = arc.state("merge_source_store_identity") or ""
@@ -721,6 +740,45 @@ class Relay:
         r = subprocess.run(["/usr/bin/pgrep", "-f", re.escape(self.cfg["reader"])], capture_output=True, text=True)
         return bool(r.stdout.split())
 
+    def archive_touched(self):
+        """When the reader last wrote to the archive (real clock; 0 if there is none)."""
+        a = self.cfg["archive"]; t = 0
+        for q in (a, a + "-wal", a + "-shm"):
+            try: t = max(t, os.path.getmtime(q))
+            except OSError: pass
+        return t
+
+    def import_gap(self, last_s=None):
+        """Rest between imports. The reader re-reads the whole history every time, so a large one can
+        take many minutes; resting three times as long keeps it to about a quarter of the Mac's time."""
+        if last_s is None: last_s = float(self.ledger.meta("import_last_s", "0") or 0)
+        return max(self.cfg["import_interval_s"], min(3 * last_s, 3600))
+
+    def schedule_import(self, running):
+        """Start the reader when it is due. launchd starts it once at load and hourly as a fallback."""
+        led, now = self.ledger, time.time()
+        started = float(led.meta("import_started", "0") or 0)
+        if running:
+            if not started: led.set_meta("import_started", int(now))
+            return
+        if started:
+            end = max(self.archive_touched(), started)
+            led.set_meta("import_last_s", int(end - started)); led.set_meta("import_ended", int(end)); led.set_meta("import_started", 0)
+        ended = float(led.meta("import_ended", "0") or 0) or self.archive_touched()
+        if not ended or now - ended < self.import_gap(): return
+        if now - float(led.meta("import_kicked", "0") or 0) < self.cfg["import_interval_s"]: return
+        led.set_meta("import_kicked", int(now)); led.set_meta("import_started", int(now))
+        self.start_import()
+
+    def start_import(self):
+        if not os.path.exists("/bin/launchctl"): return
+        r = subprocess.run(["/bin/launchctl", "kickstart", "gui/%d/%s" % (os.getuid(), AGENTS[0])], capture_output=True)
+        if r.returncode != 0:
+            r = subprocess.run(["/bin/launchctl", "start", AGENTS[0]], capture_output=True)
+        if r.returncode != 0:
+            self.ledger.set_meta("import_started", 0)
+            self.log("could not start the reader (launchctl %d); the hourly fallback still runs" % r.returncode)
+
     def watchdog_import(self):
         """Kill a wacrawl import stuck on a TCC prompt/hang; launchd relaunches it next interval."""
         r = subprocess.run(["/usr/bin/pgrep", "-f", re.escape(self.cfg["reader"])], capture_output=True, text=True)
@@ -729,6 +787,10 @@ class Relay:
             parts = [int(x) for x in re.split(r"[-:]", e) if x.isdigit()]
             secs = sum(v * m for v, m in zip(reversed(parts), (1, 60, 3600, 86400)))
             if secs > self.cfg["max_import_runtime_s"]:
+                # A big chat history can honestly take this long; killing it throws the work away and the
+                # next try takes just as long. Only a reader that has stopped writing is hung.
+                if secs < self.cfg["import_hard_cap_s"] and time.time() - self.archive_touched() < self.cfg["import_stall_s"]:
+                    continue
                 os.kill(int(pid), signal.SIGKILL)
                 n = int(self.ledger.meta("hang_kills", "0")) + 1
                 self.ledger.set_meta("hang_kills", n)
@@ -758,10 +820,17 @@ class Relay:
             raise RelayError("config", "no sender/destination chosen (run: relay.py init --account ... --dest ...)")
         if cfg.get("reader"):
             self.watchdog_import()
-            if self.import_running():
+            running = self.import_running()
+            if not dry: self.schedule_import(running)
+            if running:
                 # Observed: opening the live archive while wacrawl imports stalls the import (busy loop). Never touch it then.
                 self.log("reader import in progress; skipping this run"); return 0
         self.check_reader()
+        if not dry:
+            try: free = shutil.disk_usage(os.path.dirname(cfg["ledger"])).free
+            except OSError: free = None
+            if free is not None and free < cfg["min_free_bytes"]:
+                raise RelayError("disk", "only %d MB free on this Mac" % (free // 2 ** 20))
         arc = Archive(cfg["archive"])
         stale = None
         try:
@@ -894,6 +963,28 @@ def store_google_token(acct, token):
         raise RelayError("config", "invalid account")
     _keychain_write(GOOGLE_SERVICE, acct, token)
 
+def saved_google_account(run=None):
+    """The Gmail whose Google sign-in is saved on this Mac, if any."""
+    run = run or (lambda args: subprocess.run(args, capture_output=True, text=True))
+    r = run(["/usr/bin/security", "find-generic-password", "-s", GOOGLE_SERVICE])
+    m = re.search(r'"acct"<blob>="([^"]+)"', (r.stdout or "") + (r.stderr or "")) if r.returncode == 0 else None
+    return m.group(1) if m else None
+
+def forget_other_google(keep, others, run=None, revoke=None):
+    """After switching to another Gmail, the old sign-in must not linger: end it at Google and remove
+    it from this Mac. Best effort; the new sign-in is already saved."""
+    run = run or (lambda args: subprocess.run(args, capture_output=True, text=True))
+    revoke = revoke or google_revoke
+    gone = []
+    for acct in dict.fromkeys(o for o in others if o):
+        if acct.lower() == (keep or "").lower() or not EMAIL_RE.match(acct) or '"' in acct: continue
+        t = run(["/usr/bin/security", "find-generic-password", "-s", GOOGLE_SERVICE, "-a", acct, "-w"])
+        if t.returncode != 0: continue
+        if t.stdout.strip():
+            with contextlib.suppress(Exception): revoke(t.stdout.strip())
+        if run(["/usr/bin/security", "delete-generic-password", "-s", GOOGLE_SERVICE, "-a", acct]).returncode == 0: gone.append(acct)
+    return gone
+
 def _keychain_write(service, acct, secret):
     cmd = 'add-generic-password -U -s %s -a "%s" -T /usr/bin/security -w %s\n' % (service, acct, secret)
     r = subprocess.run(["/usr/bin/security", "-i"], input=cmd, capture_output=True, text=True)
@@ -914,6 +1005,8 @@ def status_dict(r):
                      "keep_sent_days": int(cfg.get("keep_sent_days") or 0)}
     d["recent"] = [{"t": r_["t"], "n": r_["n_items"], "state": r_["state"]} for r_ in led.db.execute(
         "select coalesce(sent_at, created_at) as t, n_items, state from batches order by t desc limit 6")]
+    last_s = float(led.meta("import_last_s", "0") or 0)
+    d["cadence_s"] = int(r.import_gap(last_s) + last_s)
     d["import_running"] = bool(cfg.get("reader")) and sys.platform == "darwin" and r.import_running()
     if not d["import_running"]:   # never open the live archive while wacrawl imports (stalls the import)
         try:
@@ -938,7 +1031,7 @@ def build_parser():
     p.add_argument("--auth", choices=["google", "app-password"], default="app-password")
     p = sub.add_parser("dry-run"); p.add_argument("--reveal", action="store_true")
     p.add_argument("--backfill-days", type=int, default=None, help="preview a first run before init")
-    for n in ("run", "disable", "test-email", "ack-source", "install"): sub.add_parser(n)
+    for n in ("run", "disable", "test-email", "ack-source", "install", "refresh-agents"): sub.add_parser(n)
     p = sub.add_parser("configure"); p.add_argument("--account", required=True); p.add_argument("--dest", required=True)
     p.add_argument("--auth", choices=["google", "app-password"], default=None)
     p = sub.add_parser("set-google-token"); p.add_argument("--account", required=True); p.add_argument("--stdin", action="store_true", required=True)
@@ -957,7 +1050,10 @@ def main(argv=None):
     cfg = load_cfg()
     if a.cmd == "set-google-token":
         try:
+            before = []
+            with contextlib.suppress(Exception): before = [saved_google_account(), load_cfg().get("account")]
             store_google_token(a.account, sys.stdin.readline())
+            with contextlib.suppress(Exception): forget_other_google(a.account, before)
         except RelayError as e:
             print("ERROR:", e, file=sys.stderr); return 2
         print("saved"); return 0
@@ -1028,6 +1124,7 @@ def main(argv=None):
             if a.json: print(json.dumps(status_dict(r)))
             else: status(r)
         elif a.cmd == "install": install(cfg)
+        elif a.cmd == "refresh-agents": install(cfg, only_changed=True)
         elif a.cmd == "uninstall": uninstall(cfg, a.purge)
     except RelayError as e:
         if a.cmd not in ("test-email", "init", "configure", "advanced"): r.alert(e.kind, str(e))
@@ -1044,14 +1141,18 @@ def status(r):
     print("launchd:", ", ".join("%s=%s" % (k, "loaded" if v else "no") for k, v in d["agents"].items()))
     print("keychain item:", "present" if d["keychain"] else "missing")
 
-def install(cfg):
+def install(cfg, only_changed=False):
     la = os.path.join(HOME, "Library", "LaunchAgents"); os.makedirs(la, exist_ok=True)
     logd = os.path.join(BASE, "logs"); os.makedirs(logd, mode=0o700, exist_ok=True)
-    specs = {AGENTS[0]: ([cfg["reader"], "--json", "--db", cfg["archive"], "import"], cfg["import_interval_s"], os.path.join(logd, "import.log")),
+    specs = {AGENTS[0]: ([cfg["reader"], "--json", "--db", cfg["archive"], "import"], max(cfg["import_interval_s"], 3600), os.path.join(logd, "import.log")),
              AGENTS[1]: (sender_command(), cfg["send_interval_s"], os.path.join(logd, "send.log"))}
     for label, (args, iv, log) in specs.items():
-        path = os.path.join(la, label + ".plist")
-        with open(path, "wb") as f: f.write(plist(label, args, iv, log))
+        path = os.path.join(la, label + ".plist"); want = plist(label, args, iv, log)
+        if only_changed:
+            try:
+                if open(path, "rb").read() == want: continue      # already as it should be: leave the running job alone
+            except OSError: continue                               # not turned on: nothing to refresh
+        with open(path, "wb") as f: f.write(want)
         os.chmod(path, 0o600)
         subprocess.run(["/bin/launchctl", "bootout", "gui/%d/%s" % (os.getuid(), label)], capture_output=True)
         time.sleep(3)   # let launchd finish tearing the old job down (else bootstrap fails with EIO)

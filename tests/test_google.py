@@ -115,3 +115,20 @@ def test_rate_limit_403_is_temporary_not_a_sign_in_problem():
     api.login("me@gmail.com", "1//r")
     with pytest.raises(smtplib.SMTPDataError):
         api.data(b"x")
+
+
+def test_switching_gmail_removes_and_ends_the_old_sign_in():
+    calls, revoked = [], []
+    def run(args):
+        calls.append(args)
+        out = "1//old-token-abcdefghijklmnop" if "-w" in args else ""
+        return type("R", (), {"returncode": 0, "stdout": out, "stderr": ""})()
+    gone = relay.forget_other_google("new@gmail.com", ["old@gmail.com", "new@gmail.com", None, "old@gmail.com"], run=run, revoke=revoked.append)
+    assert gone == ["old@gmail.com"] and revoked == ["1//old-token-abcdefghijklmnop"]
+    assert [c[1] for c in calls] == ["find-generic-password", "delete-generic-password"]
+    assert all("new@gmail.com" not in c for c in calls)
+
+
+def test_signing_in_again_with_the_same_gmail_removes_nothing():
+    calls = []
+    assert relay.forget_other_google("Me@gmail.com", ["me@gmail.com"], run=calls.append, revoke=calls.append) == [] and calls == []

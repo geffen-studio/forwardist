@@ -71,9 +71,14 @@ def install_engine():
     for d in (BASE, LOGS, os.path.dirname(READER), os.path.dirname(ARCHIVE)):
         os.makedirs(d, mode=0o700, exist_ok=True)
     src = os.path.join(RES, "engine", "relay.py")
+    changed = False
     if not os.path.exists(RELAY) or open(src, "rb").read() != open(RELAY, "rb").read():
         shutil.copyfile(src, RELAY + ".tmp"); os.chmod(RELAY + ".tmp", 0o600); os.replace(RELAY + ".tmp", RELAY)
+        changed = True
     install_python()
+    if changed and os.path.exists(os.path.join(BASE, "config.json")):
+        # an update can change how the background tasks are started; bring ones that are on up to date
+        threading.Thread(target=lambda: relay("refresh-agents", timeout=60), daemon=True).start()
 
 def install_python():
     """Keep a copy of the app's bundled Python in ~/Library/Forwardist, so the background
