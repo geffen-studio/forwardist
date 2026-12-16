@@ -13,6 +13,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Plainer wording on the status page, in Advanced settings, and when removing Forwardist.
 - macOS now lists the background task as Forwardist instead of python3.
 - A large chat history no longer stalls forwarding: a slow read is left to finish instead of being stopped and retried, and Forwardist rests between reads so it is not busy all the time.
+- Fixed a leak that could fill the disk: when a read of the chats was stopped half way, the reader's temporary copy of the chat database (hundreds of MB) stayed behind. The reader now works in Forwardist's own scratch folder, leftovers are cleared automatically, and a reader is asked to stop before it is forced.
 - Switching to another Gmail removes the old sign-in from this Mac and ends it at Google.
 - Forwardist Reader has a friendly icon in Finder instead of the black "exec" one.
 - Says so plainly when the Mac is almost out of disk space.

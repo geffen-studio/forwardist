@@ -5,7 +5,7 @@ Privilege split: only the signed wacrawl binary (launchd job "import") holds Ful
 This script reads its own copy of the archive (BASE/archive/messages.db) (plain file, no special permission) and refuses to send
 unless the archive was refreshed recently. Stdlib only, Python 3.9+.
 """
-import argparse, shutil, shlex, contextlib, datetime as dt, fcntl, getpass, hashlib, json, os, plistlib, re, signal
+import argparse, tempfile, stat, glob, shutil, shlex, contextlib, datetime as dt, fcntl, getpass, hashlib, json, os, plistlib, re, signal
 import base64, smtplib, sqlite3, ssl, subprocess, sys, time, urllib.error, urllib.request, uuid
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from email.message import EmailMessage
@@ -35,6 +35,7 @@ DEFAULTS = {
     "backfill_days": 7,                                  # 0 = start from now
     "archive": os.path.join(BASE, "archive", "messages.db"),   # own archive, never the reader's default folder
     "ledger": os.path.join(BASE, "ledger.db"),
+    "tmp": os.path.join(BASE, "tmp"),   # the reader's scratch space: ours alone, so leftovers can be cleared safely
     "reader": os.path.join(BASE, "bin", "Forwardist Reader"),   # wacrawl, installed under our name
     "log": os.path.join(BASE, "logs", "relay.log"),
     "max_sync_age_s": 40 * 60,
@@ -779,6 +780,47 @@ class Relay:
             self.ledger.set_meta("import_started", 0)
             self.log("could not start the reader (launchctl %d); the hourly fallback still runs" % r.returncode)
 
+    def stop_reader(self, pid, grace=5):
+        """Ask first, so a reader that knows how can tidy up after itself; force it only if it will not go."""
+        try: os.kill(pid, signal.SIGTERM)
+        except OSError: return
+        end = time.time() + grace
+        while time.time() < end:
+            try: os.kill(pid, 0)
+            except OSError: return
+            time.sleep(0.2)
+        with contextlib.suppress(OSError): os.kill(pid, signal.SIGKILL)
+        time.sleep(0.5)
+
+    def sweep_snapshots(self, just_stopped=False):
+        """The reader copies the chat database (hundreds of MB) into a scratch folder for each read and
+        deletes it when done. A reader that is stopped or crashes never gets to delete it, and a few of
+        those fill a disk. Clear what is left behind, only while no read is running.
+        - our own scratch folder holds nothing else: anything in it older than two minutes goes
+          (everything, right after we stopped a reader ourselves);
+        - the shared temp folder, where versions before 1.1 put theirs: only after an hour, since
+          another tool on this Mac may be using the same reader there."""
+        if self.import_running(): return 0
+        roots = [(self.cfg["tmp"], 0 if just_stopped else 120)]
+        shared = {os.environ.get("TMPDIR", ""), tempfile.gettempdir()}
+        with contextlib.suppress(Exception):
+            if os.path.exists("/usr/bin/getconf"):
+                shared.add(subprocess.run(["/usr/bin/getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True, text=True, timeout=10).stdout.strip())
+        mine = os.path.realpath(self.cfg["tmp"])
+        roots += [(r, 3600) for r in sorted(filter(None, shared)) if os.path.realpath(r) != mine]
+        removed = freed = 0
+        for root, min_age in roots:
+            for d in glob.glob(os.path.join(glob.escape(root), "wacrawl-desktop-*")):
+                try:
+                    st = os.lstat(d)
+                    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid() or time.time() - st.st_mtime < min_age: continue
+                    size = sum(os.lstat(os.path.join(a, f)).st_size for a, _, fs in os.walk(d) for f in fs)
+                    shutil.rmtree(d, ignore_errors=True)
+                    if not os.path.exists(d): removed += 1; freed += size
+                except OSError: pass
+        if removed: self.log("cleared %d leftover reader folder(s), %d MB" % (removed, freed // 2 ** 20))
+        return removed
+
     def watchdog_import(self):
         """Kill a wacrawl import stuck on a TCC prompt/hang; launchd relaunches it next interval."""
         r = subprocess.run(["/usr/bin/pgrep", "-f", re.escape(self.cfg["reader"])], capture_output=True, text=True)
@@ -791,7 +833,8 @@ class Relay:
                 # next try takes just as long. Only a reader that has stopped writing is hung.
                 if secs < self.cfg["import_hard_cap_s"] and time.time() - self.archive_touched() < self.cfg["import_stall_s"]:
                     continue
-                os.kill(int(pid), signal.SIGKILL)
+                self.stop_reader(int(pid))
+                self.sweep_snapshots(just_stopped=True)
                 n = int(self.ledger.meta("hang_kills", "0")) + 1
                 self.ledger.set_meta("hang_kills", n)
                 self.log("import ran %d min; killed (%d in a row); launchd retries next interval" % (secs // 60, n))
@@ -821,7 +864,9 @@ class Relay:
         if cfg.get("reader"):
             self.watchdog_import()
             running = self.import_running()
-            if not dry: self.schedule_import(running)
+            if not dry:
+                if not running: self.sweep_snapshots()
+                self.schedule_import(running)
             if running:
                 # Observed: opening the live archive while wacrawl imports stalls the import (busy loop). Never touch it then.
                 self.log("reader import in progress; skipping this run"); return 0
@@ -923,10 +968,10 @@ def save_cfg(cfg):
     p = os.path.join(BASE, "config.json"); secure_file(p)
     with open(p, "w") as f: json.dump({k: cfg.get(k) for k in ("account", "dest", "auth", "scope", "backfill_days", "redact_sensitive", "keep_sent_days")}, f, indent=1)
 
-def plist(label, args, interval, log):
+def plist(label, args, interval, log, env=None):
     return plistlib.dumps({"Label": label, "ProgramArguments": args, "StartInterval": interval, "RunAtLoad": True,
                            "ProcessType": "Background", "Nice": 10, "LowPriorityIO": True, "StandardOutPath": log, "StandardErrorPath": log,
-                           "EnvironmentVariables": {"PATH": "/usr/bin:/bin"},
+                           "EnvironmentVariables": dict({"PATH": "/usr/bin:/bin"}, **(env or {})),
                            "AssociatedBundleIdentifiers": [BUNDLE_ID]})
 
 AGENTS = ("local.forwardist.import", "local.forwardist.send")
@@ -1144,10 +1189,11 @@ def status(r):
 def install(cfg, only_changed=False):
     la = os.path.join(HOME, "Library", "LaunchAgents"); os.makedirs(la, exist_ok=True)
     logd = os.path.join(BASE, "logs"); os.makedirs(logd, mode=0o700, exist_ok=True)
-    specs = {AGENTS[0]: ([cfg["reader"], "--json", "--db", cfg["archive"], "import"], max(cfg["import_interval_s"], 3600), os.path.join(logd, "import.log")),
-             AGENTS[1]: (sender_command(), cfg["send_interval_s"], os.path.join(logd, "send.log"))}
-    for label, (args, iv, log) in specs.items():
-        path = os.path.join(la, label + ".plist"); want = plist(label, args, iv, log)
+    specs = {AGENTS[0]: ([cfg["reader"], "--json", "--db", cfg["archive"], "import"], max(cfg["import_interval_s"], 3600), os.path.join(logd, "import.log"), {"TMPDIR": cfg["tmp"]}),
+             AGENTS[1]: (sender_command(), cfg["send_interval_s"], os.path.join(logd, "send.log"), None)}
+    os.makedirs(cfg["tmp"], mode=0o700, exist_ok=True)
+    for label, (args, iv, log, env) in specs.items():
+        path = os.path.join(la, label + ".plist"); want = plist(label, args, iv, log, env)
         if only_changed:
             try:
                 if open(path, "rb").read() == want: continue      # already as it should be: leave the running job alone
@@ -1164,6 +1210,7 @@ def uninstall(cfg, purge):
     for label in AGENTS:
         subprocess.run(["/bin/launchctl", "bootout", "gui/%d/%s" % (os.getuid(), label)], capture_output=True)
         with contextlib.suppress(FileNotFoundError): os.remove(os.path.join(la, label + ".plist"))
+    shutil.rmtree(cfg["tmp"], ignore_errors=True)   # stopping a read half way leaves its copy of the chat database behind
     print("launchd agents removed. Manually: System Settings > Privacy & Security > Full Disk Access: remove 'Forwardist Reader'.")
     if purge:
         if cfg["account"]:

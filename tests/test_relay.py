@@ -528,7 +528,8 @@ class TestImportPacing(Base):
         def run(cmd, **kw):
             out = "4242\n" if "pgrep" in cmd[0] else etime
             return type("R", (), {"stdout": out, "returncode": 0})()
-        with unittest.mock.patch.object(relay.subprocess, "run", run), unittest.mock.patch.object(relay.os, "kill", lambda pid, sig: killed.append(pid)):
+        self.r.stop_reader = killed.append; self.r.sweep_snapshots = lambda **kw: 0
+        with unittest.mock.patch.object(relay.subprocess, "run", run):
             self.r.watchdog_import()
         return killed
 
@@ -553,3 +554,65 @@ class TestImportPacing(Base):
         self.cfg["min_free_bytes"] = 10 ** 15
         self.go(self.r)
         self.assertIn("disk|", self.r.ledger.meta("last_error"))
+
+
+class TestReaderLeftovers(Base):
+    """A reader that is stopped leaves a copy of the chat database behind; those must not pile up."""
+    def setUp(self):
+        super().setUp(); self.chat("1@s.whatsapp.net"); self.r = self.init(days=0)
+        self.cfg["reader"] = "/x/reader"; self.cfg["tmp"] = os.path.join(self.d, "tmp"); os.makedirs(self.cfg["tmp"])
+        self.shared = os.path.join(self.d, "shared"); os.makedirs(self.shared)
+        self.running = False; self.r.import_running = lambda: self.running
+    def left(self, root, name, age):
+        d = os.path.join(root, name); os.makedirs(d)
+        with open(os.path.join(d, "ChatStorage.sqlite"), "wb") as f: f.write(b"x" * 4096)
+        t = time.time() - age; os.utime(d, (t, t)); return d
+    def sweep(self, **kw):
+        with unittest.mock.patch.dict(os.environ, {"TMPDIR": self.shared}), unittest.mock.patch.object(relay.tempfile, "gettempdir", lambda: self.shared):
+            return self.r.sweep_snapshots(**kw)
+
+    def test_own_leftovers_go_after_two_minutes(self):
+        old = self.left(self.cfg["tmp"], "wacrawl-desktop-1", 300); new = self.left(self.cfg["tmp"], "wacrawl-desktop-2", 10)
+        self.assertEqual(self.sweep(), 1); self.assertFalse(os.path.exists(old)); self.assertTrue(os.path.exists(new))
+
+    def test_everything_goes_right_after_stopping_a_reader(self):
+        new = self.left(self.cfg["tmp"], "wacrawl-desktop-2", 1)
+        self.assertEqual(self.sweep(just_stopped=True), 1); self.assertFalse(os.path.exists(new))
+
+    def test_nothing_is_touched_while_a_read_is_running(self):
+        old = self.left(self.cfg["tmp"], "wacrawl-desktop-1", 9999); self.running = True
+        self.assertEqual(self.sweep(), 0); self.assertTrue(os.path.exists(old))
+
+    def test_shared_temp_folder_only_after_an_hour(self):
+        recent = self.left(self.shared, "wacrawl-desktop-a", 1800); stale = self.left(self.shared, "wacrawl-desktop-b", 4000)
+        self.assertEqual(self.sweep(just_stopped=True), 1); self.assertTrue(os.path.exists(recent)); self.assertFalse(os.path.exists(stale))
+
+    def test_only_the_readers_own_folders_are_removed(self):
+        other = self.left(self.cfg["tmp"], "something-else", 9999); link = os.path.join(self.cfg["tmp"], "wacrawl-desktop-link")
+        os.symlink(other, link); t = time.time() - 9999; os.utime(link, (t, t), follow_symlinks=False)
+        self.assertEqual(self.sweep(), 0); self.assertTrue(os.path.exists(other)); self.assertTrue(os.path.islink(link))
+
+    def test_the_reader_is_asked_to_stop_before_it_is_forced(self):
+        sent, alive = [], [True, True, False]
+        def kill(pid, sig):
+            if sig == 0:
+                if not alive.pop(0): raise ProcessLookupError()
+            else: sent.append(sig)
+        with unittest.mock.patch.object(relay.os, "kill", kill), unittest.mock.patch.object(relay.time, "sleep", lambda s: None):
+            self.r.stop_reader(4242)
+        self.assertEqual(sent, [relay.signal.SIGTERM])
+
+    def test_a_reader_that_will_not_stop_is_forced(self):
+        sent = []
+        def kill(pid, sig):
+            if sig: sent.append(sig)
+        clock = iter(range(0, 1000))
+        with unittest.mock.patch.object(relay.os, "kill", kill), unittest.mock.patch.object(relay.time, "sleep", lambda s: None), \
+             unittest.mock.patch.object(relay.time, "time", lambda: next(clock)):
+            self.r.stop_reader(4242)
+        self.assertEqual(sent, [relay.signal.SIGTERM, relay.signal.SIGKILL])
+
+    def test_the_reader_gets_its_own_scratch_folder(self):
+        import plistlib
+        p = plistlib.loads(relay.plist("x", ["a"], 60, "/tmp/l", {"TMPDIR": "/somewhere/tmp"}))
+        self.assertEqual(p["EnvironmentVariables"], {"PATH": "/usr/bin:/bin", "TMPDIR": "/somewhere/tmp"})
