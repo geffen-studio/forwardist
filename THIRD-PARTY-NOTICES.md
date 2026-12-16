@@ -30,11 +30,11 @@ python-build-standalone builds against libedit rather than GNU readline and leav
 
 Used in the setup window. Copyright 2020 The Archivo Project Authors, under the SIL Open Font License 1.1 ([`app/fonts/OFL-archivo.txt`](app/fonts/OFL-archivo.txt)).
 
-## Downloaded during setup (not shipped)
+## Included in the app
 
 ### Forwardist Reader (wacrawl)
 
-Forwardist Reader is [wacrawl](https://github.com/openclaw/wacrawl), an open-source tool that reads new messages from WhatsApp for Mac's local database. Forwardist downloads it from wacrawl's own GitHub release during setup, pinned to one version and checked against a SHA-256 and its developer's signature, and installs it on your Mac under the name Forwardist Reader. Its MIT licence is saved next to it, in `~/Library/Forwardist/licenses/reader-LICENSE.txt`. It is not part of this repository or the app download.
+Forwardist Reader is [wacrawl](https://github.com/openclaw/wacrawl), an open-source tool that reads new messages from WhatsApp for Mac's local database. When the app is built, Forwardist takes it from wacrawl's own GitHub release, pinned to one version and checked against its SHA-256, and puts it inside the app unchanged, with its MIT licence (`Contents/Resources/reader/LICENSE`). Setup copies it to your Mac under the name Forwardist Reader, checks its developer's signature, and saves the licence next to it in `~/Library/Forwardist/licenses/reader-LICENSE.txt`. It is not part of this repository's source.
 
 ## The launch film (`docs/media/launch-film.mp4`)
 

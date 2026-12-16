@@ -1,5 +1,6 @@
 """Tests: fake reader archive + fake SMTP. No real WhatsApp data. Run: python3 -m unittest -v"""
 import io, os, shutil, smtplib, sqlite3, tempfile, time, unittest, email, datetime as dt
+import unittest.mock
 from email import policy
 import relay
 from relay import Relay, RelayError
@@ -57,9 +58,14 @@ class Base(unittest.TestCase):
     def go(self, r, enable=True):
         if enable: r.ledger.set_meta("enabled", 1)
         return r.run()
-    def init(self, days=7, r=None):
-        r = r or self.relay(); r.init("sender@gmail.com", days); return r
-    def content(self): return [m for m in FakeSMTP.sent if "ALERT" not in m["Subject"]]
+    def init(self, days=7, r=None, live_start=False):
+        r = r or self.relay(); r.init("sender@gmail.com", days)
+        # the fixtures stamp "new" messages a little before NOW; pretend it was turned on a day ago
+        if days == 0 and not live_start: r.ledger.set_meta("start_ts", NOW - 86400)
+        return r
+    def content(self): return [m for m in FakeSMTP.sent if "Needs a look" not in m["Subject"]]
+    def alerted(self, kind):   # the person is told in plain words; the kind is in the log
+        return bool(self.alerts) and ("ALERT %s" % kind) in open(self.cfg["log"]).read()
     def bodies(self): return [m.get_content().replace("\r\n", "\n") for m in FakeSMTP.sent]
 
 class TestContent(Base):
@@ -119,7 +125,7 @@ class TestDiscovery(Base):
         self.chat("1@s.whatsapp.net"); r = self.init(days=0)
         self.set_sync(NOW - 6 * 3600); self.msg("x", ts=NOW - 5 * 3600)
         self.assertEqual(self.go(r), 2); self.assertEqual(self.content(), [])   # stale archive: no new content sent
-        self.assertTrue(any("stale-sync" in a for a in self.alerts))
+        self.assertTrue(self.alerted("stale-sync"))
         self.set_sync(NOW - 30); self.assertEqual(self.go(r), 0); self.assertIn("id=x", self.bodies()[-1])
 
     def test_dry_run_writes_nothing(self):
@@ -269,7 +275,7 @@ class TestFailures(Base):
 
     def test_auth_failure_notifies_locally_no_email(self):
         self.chat("1@s.whatsapp.net"); self.msg("a"); r = self.init(); FakeSMTP.auth_fail = True
-        self.assertEqual(self.go(r), 2); self.assertTrue(any("auth" in a for a in self.alerts)); self.assertEqual(FakeSMTP.sent, [])
+        self.assertEqual(self.go(r), 2); self.assertTrue(self.alerted("auth")); self.assertEqual(FakeSMTP.sent, [])
         self.assertEqual(r.ledger.db.execute("select state from batches").fetchone()[0], "pending")
 
     def test_crash_after_send_resends_same_message_id(self):
@@ -289,19 +295,19 @@ class TestFailures(Base):
     def test_schema_break(self):
         self.chat("1@s.whatsapp.net"); r = self.init(days=0)
         self.a.execute("alter table messages rename column event_id to eid")
-        self.assertEqual(self.go(r), 2); self.assertTrue(any("schema-break" in a for a in self.alerts))
+        self.assertEqual(self.go(r), 2); self.assertTrue(self.alerted("schema-break"))
 
     def test_account_switch_stops(self):
         self.chat("1@s.whatsapp.net"); r = self.init(days=0)
         self.a.execute("update sync_state set value='store-B' where key='merge_source_store_identity'"); self.msg("x")
-        self.assertEqual(self.go(r), 2); self.assertEqual(self.content(), []); self.assertTrue(any("source-identity" in a for a in self.alerts))
+        self.assertEqual(self.go(r), 2); self.assertEqual(self.content(), []); self.assertTrue(self.alerted("source-identity"))
 
     def test_source_missing_and_implausible_drop(self):
         self.chat("1@s.whatsapp.net")
         for i in range(20): self.msg("m%d" % i)
         r = self.init(days=0); self.a.execute("delete from messages where rowid>3")
-        self.assertEqual(self.go(r), 2); self.assertTrue(any("implausible" in a for a in self.alerts))
-        os.remove(self.arc_path); self.assertEqual(self.go(r), 2); self.assertTrue(any("source-missing" in a for a in self.alerts))
+        self.assertEqual(self.go(r), 2); self.assertTrue(self.alerted("implausible"))
+        os.remove(self.arc_path); self.assertEqual(self.go(r), 2); self.assertTrue(self.alerted("source-missing"))
 
     def test_disabled_queues_but_never_sends(self):
         self.chat("1@s.whatsapp.net"); self.msg("a"); r = self.init(); self.assertEqual(r.run(), 0); self.assertEqual(FakeSMTP.sent, [])
@@ -310,7 +316,7 @@ class TestFailures(Base):
         self.chat("1@s.whatsapp.net"); self.msg("secret-body", text="TOPSECRET"); r = self.init(); r.ledger.set_meta("enabled", 1)
         self.a.execute("update sync_state set value='store-B' where key='merge_source_store_identity'")
         r.run(); r.run()
-        alerts = [m for m in FakeSMTP.sent if "ALERT" in m["Subject"]]
+        alerts = [m for m in FakeSMTP.sent if "Needs a look" in m["Subject"]]
         self.assertEqual(len(alerts), 1); self.assertNotIn("TOPSECRET", alerts[0].get_content())
 
     def test_files_are_private(self):
@@ -335,9 +341,17 @@ class GeneralizedTests(Base):
         with self.assertRaises(RelayError): relay.store_password("a@b.com", "too short")
         with self.assertRaises(RelayError): relay.store_password('x"@b.com', "abcd efgh ijkl mnop")
 
-    def test_cli_init_rejects_same_or_bad_address(self):
-        self.assertEqual(relay.main(["init", "--account", "a@gmail.com", "--dest", "a@gmail.com", "--backfill-days", "0"]), 2)
+    def test_cli_accepts_google_sign_in_option(self):
+        # the setup window passes --auth google to both init and configure
+        import argparse
+        for argv in (["init", "--account", "a@gmail.com", "--dest", "a@gmail.com", "--backfill-days", "0", "--auth", "google"],
+                     ["configure", "--account", "a@gmail.com", "--dest", "b@x.com", "--auth", "google"]):
+            self.assertEqual(relay.build_parser().parse_args(argv).auth, "google")
+
+    def test_cli_init_rejects_bad_address(self):
+        # sending to the same Gmail is allowed: some assistants read that very inbox
         self.assertEqual(relay.main(["init", "--account", "nope", "--dest", "x@y.com", "--backfill-days", "0"]), 2)
+        self.assertEqual(relay.main(["init", "--account", "a@gmail.com", "--dest", "nope", "--backfill-days", "0"]), 2)
 
 
 class StatusTests(Base):
@@ -402,3 +416,203 @@ class AdvancedTests(Base):
         self.msg("a"); self.msg("b", jid="g@g.us", sender="2@s.whatsapp.net", text="group talk", ts=NOW - 90)
         r = self.init(); self.go(r); b = "\n".join(self.bodies())
         self.assertIn("id=a", b); self.assertNotIn("group talk", b)
+
+
+class TestGoogleSending(Base):
+    """The same queue, through the Gmail API with the send-only permission."""
+    def google(self, send_status=200, token_status=200):
+        posted = []
+        def post(url, data=None, headers=None, timeout=30):
+            if url == relay.GOOGLE_TOKEN_URL:
+                return (token_status, {"access_token": "ya29.t"} if token_status == 200 else {"error": "invalid_grant"})
+            import base64, json as _j
+            posted.append(email.message_from_bytes(base64.urlsafe_b64decode(_j.loads(data)["raw"]), policy=policy.default))
+            return send_status, ({"id": "m%d" % len(posted)} if send_status == 200 else {})
+        self.cfg["auth"] = "google"
+        r = Relay(self.cfg, get_password=lambda a: "1//refresh", smtp_factory=lambda cfg: relay.GmailApi(cfg, post=post),
+                  notify=lambda t, m: self.alerts.append(m), now=lambda: self.clock[0])
+        return r, posted
+
+    def test_sends_and_marks_sent(self):
+        self.chat("1@s.whatsapp.net"); self.msg("e1", text="hello via api")
+        r, posted = self.google(); self.init(r=r)
+        self.assertEqual(self.go(r), 0)
+        self.assertEqual(len(posted), 1); self.assertEqual(posted[0]["To"], DEST)
+        self.assertIn("hello via api", posted[0].get_content())
+        row = r.ledger.db.execute("select state, smtp_response from batches").fetchone()
+        self.assertEqual(row["state"], "sent"); self.assertIn("gmail-api id=m1", row["smtp_response"])
+
+    def test_removed_permission_keeps_messages_queued(self):
+        self.chat("1@s.whatsapp.net"); self.msg("e1")
+        r, posted = self.google(token_status=400); self.init(r=r)
+        self.go(r)
+        self.assertEqual(posted, [])
+        self.assertEqual(r.ledger.db.execute("select state from batches").fetchone()[0], "pending")
+        self.assertTrue(r.ledger.meta("last_error").startswith("auth|"))
+
+    def test_rate_limited_is_retried_later(self):
+        self.chat("1@s.whatsapp.net"); self.msg("e1")
+        r, posted = self.google(send_status=429); self.init(r=r)
+        self.go(r)
+        self.assertEqual(r.ledger.db.execute("select state from batches").fetchone()[0], "pending")
+        self.assertTrue(r.ledger.meta("last_error").startswith("smtp|"))
+
+
+class TestSenderCommand(unittest.TestCase):
+    def test_launcher_is_named_forwardist_and_runs_the_engine(self):
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(relay, "BASE", d):
+            cmd = relay.sender_command()
+            self.assertEqual(os.path.basename(cmd[0]), "Forwardist")
+            self.assertEqual(cmd[1:], ["run"])
+            body = open(cmd[0]).read()
+            self.assertTrue(body.startswith("#!/bin/sh\n"))
+            self.assertIn(relay.SELF, body)
+            self.assertTrue(os.access(cmd[0], os.X_OK))
+
+    def test_agents_are_attributed_to_the_app(self):
+        import plistlib
+        p = plistlib.loads(relay.plist("x", ["a"], 60, "/tmp/l"))
+        self.assertEqual(p["AssociatedBundleIdentifiers"], ["studio.geffen.forwardist"])
+
+
+class TestStartFromNow(Base):
+    def test_messages_from_before_turning_on_are_not_new(self):
+        # the archive can be a day old when setup finishes; what arrived in between is not sent
+        self.chat("1@s.whatsapp.net"); self.msg("seen", ts=NOW - 2 * 86400)
+        r = self.init(days=0, live_start=True)
+        self.msg("yesterday", text="while setup was unfinished", ts=NOW - 3600)
+        self.msg("fresh", text="after turning on", ts=NOW + 5)
+        self.clock[0] = NOW + 60; self.go(r)
+        b = "\n".join(self.bodies())
+        self.assertIn("after turning on", b); self.assertNotIn("while setup was unfinished", b)
+
+    def test_a_chosen_backfill_is_not_cut_short(self):
+        self.chat("1@s.whatsapp.net"); self.msg("old", text="three days back", ts=NOW - 3 * 86400)
+        r = self.init(days=7); self.go(r)
+        self.assertIn("three days back", "\n".join(self.bodies()))
+
+
+class TestImportPacing(Base):
+    """The reader re-reads the whole history each time; a large one must not be killed or hammered."""
+    def setUp(self):
+        super().setUp(); self.chat("1@s.whatsapp.net"); self.r = self.init(days=0); self.kicks = []
+        self.r.start_import = lambda: self.kicks.append(1)
+    def touch(self, age): t = time.time() - age; os.utime(self.cfg["archive"], (t, t))
+    def meta(self, k): return int(float(self.r.ledger.meta(k, "0") or 0))
+
+    def test_rest_grows_with_how_long_an_import_takes(self):
+        self.assertEqual(self.r.import_gap(30), 900)            # small history: every 15 minutes, as before
+        self.assertEqual(self.r.import_gap(7 * 60), 21 * 60)    # a 7 minute import rests 21
+        self.assertEqual(self.r.import_gap(40 * 60), 3600)      # never more than an hour
+
+    def test_not_started_again_too_soon_after_a_long_import(self):
+        self.r.ledger.set_meta("import_started", int(time.time()) - 1500); self.touch(600)   # ran 15 min, ended 10 min ago
+        self.r.schedule_import(False)
+        self.assertEqual(self.kicks, []); self.assertAlmostEqual(self.meta("import_last_s"), 900, delta=5)
+
+    def test_started_when_due_and_only_once(self):
+        self.r.ledger.set_meta("import_started", int(time.time()) - 2000); self.touch(1900)  # ran ~100s, ended ~32 min ago
+        self.r.schedule_import(False); self.r.schedule_import(True); self.r.schedule_import(True)
+        self.assertEqual(len(self.kicks), 1)
+
+    def test_a_quick_import_nobody_saw_running_still_gets_a_next_one(self):
+        self.touch(1000); self.r.schedule_import(False)
+        self.assertEqual(len(self.kicks), 1)
+
+    def test_one_started_by_launchd_is_timed_too(self):
+        self.r.schedule_import(True)
+        self.assertAlmostEqual(self.meta("import_started"), time.time(), delta=5); self.assertEqual(self.kicks, [])
+
+    def _watchdog(self, etime, idle):
+        self.cfg["reader"] = "/x/reader"; self.touch(idle); killed = []
+        def run(cmd, **kw):
+            out = "4242\n" if "pgrep" in cmd[0] else etime
+            return type("R", (), {"stdout": out, "returncode": 0})()
+        self.r.stop_reader = killed.append; self.r.sweep_snapshots = lambda **kw: 0
+        with unittest.mock.patch.object(relay.subprocess, "run", run):
+            self.r.watchdog_import()
+        return killed
+
+    def test_slow_but_working_import_is_left_alone(self):
+        self.assertEqual(self._watchdog("45:00", idle=20), [])
+
+    def test_import_that_stopped_writing_is_killed(self):
+        self.assertEqual(self._watchdog("25:00", idle=700), [4242])
+
+    def test_no_import_runs_for_ever(self):
+        self.assertEqual(self._watchdog("03:10:00", idle=5), [4242])
+
+    def test_short_import_is_never_touched(self):
+        self.assertEqual(self._watchdog("05:00", idle=900), [])
+
+    def test_stale_limit_allows_for_a_slow_reader(self):
+        arc = relay.Archive(self.cfg["archive"]); self.set_sync(NOW - 80 * 60); self.a.commit()
+        with self.assertRaises(relay.RelayError): self.r.check_source(arc)                 # fast reader: 80 minutes is stale
+        self.r.ledger.set_meta("import_last_s", 20 * 60); self.r.check_source(arc)         # 20 minute imports: it is not
+
+    def test_low_disk_is_said_plainly(self):
+        self.cfg["min_free_bytes"] = 10 ** 15
+        self.go(self.r)
+        self.assertIn("disk|", self.r.ledger.meta("last_error"))
+
+
+class TestReaderLeftovers(Base):
+    """A reader that is stopped leaves a copy of the chat database behind; those must not pile up."""
+    def setUp(self):
+        super().setUp(); self.chat("1@s.whatsapp.net"); self.r = self.init(days=0)
+        self.cfg["reader"] = "/x/reader"; self.cfg["tmp"] = os.path.join(self.d, "tmp"); os.makedirs(self.cfg["tmp"])
+        self.shared = os.path.join(self.d, "shared"); os.makedirs(self.shared)
+        self.running = False; self.r.import_running = lambda: self.running
+    def left(self, root, name, age):
+        d = os.path.join(root, name); os.makedirs(d)
+        with open(os.path.join(d, "ChatStorage.sqlite"), "wb") as f: f.write(b"x" * 4096)
+        t = time.time() - age; os.utime(d, (t, t)); return d
+    def sweep(self, **kw):
+        with unittest.mock.patch.dict(os.environ, {"TMPDIR": self.shared}), unittest.mock.patch.object(relay.tempfile, "gettempdir", lambda: self.shared):
+            return self.r.sweep_snapshots(**kw)
+
+    def test_own_leftovers_go_after_two_minutes(self):
+        old = self.left(self.cfg["tmp"], "wacrawl-desktop-1", 300); new = self.left(self.cfg["tmp"], "wacrawl-desktop-2", 10)
+        self.assertEqual(self.sweep(), 1); self.assertFalse(os.path.exists(old)); self.assertTrue(os.path.exists(new))
+
+    def test_everything_goes_right_after_stopping_a_reader(self):
+        new = self.left(self.cfg["tmp"], "wacrawl-desktop-2", 1)
+        self.assertEqual(self.sweep(just_stopped=True), 1); self.assertFalse(os.path.exists(new))
+
+    def test_nothing_is_touched_while_a_read_is_running(self):
+        old = self.left(self.cfg["tmp"], "wacrawl-desktop-1", 9999); self.running = True
+        self.assertEqual(self.sweep(), 0); self.assertTrue(os.path.exists(old))
+
+    def test_shared_temp_folder_only_after_an_hour(self):
+        recent = self.left(self.shared, "wacrawl-desktop-a", 1800); stale = self.left(self.shared, "wacrawl-desktop-b", 4000)
+        self.assertEqual(self.sweep(just_stopped=True), 1); self.assertTrue(os.path.exists(recent)); self.assertFalse(os.path.exists(stale))
+
+    def test_only_the_readers_own_folders_are_removed(self):
+        other = self.left(self.cfg["tmp"], "something-else", 9999); link = os.path.join(self.cfg["tmp"], "wacrawl-desktop-link")
+        os.symlink(other, link); t = time.time() - 9999; os.utime(link, (t, t), follow_symlinks=False)
+        self.assertEqual(self.sweep(), 0); self.assertTrue(os.path.exists(other)); self.assertTrue(os.path.islink(link))
+
+    def test_the_reader_is_asked_to_stop_before_it_is_forced(self):
+        sent, alive = [], [True, True, False]
+        def kill(pid, sig):
+            if sig == 0:
+                if not alive.pop(0): raise ProcessLookupError()
+            else: sent.append(sig)
+        with unittest.mock.patch.object(relay.os, "kill", kill), unittest.mock.patch.object(relay.time, "sleep", lambda s: None):
+            self.r.stop_reader(4242)
+        self.assertEqual(sent, [relay.signal.SIGTERM])
+
+    def test_a_reader_that_will_not_stop_is_forced(self):
+        sent = []
+        def kill(pid, sig):
+            if sig: sent.append(sig)
+        clock = iter(range(0, 1000))
+        with unittest.mock.patch.object(relay.os, "kill", kill), unittest.mock.patch.object(relay.time, "sleep", lambda s: None), \
+             unittest.mock.patch.object(relay.time, "time", lambda: next(clock)):
+            self.r.stop_reader(4242)
+        self.assertEqual(sent, [relay.signal.SIGTERM, relay.signal.SIGKILL])
+
+    def test_the_reader_gets_its_own_scratch_folder(self):
+        import plistlib
+        p = plistlib.loads(relay.plist("x", ["a"], 60, "/tmp/l", {"TMPDIR": "/somewhere/tmp"}))
+        self.assertEqual(p["EnvironmentVariables"], {"PATH": "/usr/bin:/bin", "TMPDIR": "/somewhere/tmp"})

@@ -5,7 +5,8 @@ Serves one page on 127.0.0.1 with a random token, opens it in the default browse
 and quits by itself a couple of minutes after the page is closed.
 All real work is done by ~/Library/Forwardist/relay.py (copied there on first launch).
 """
-import hashlib, http.server, json, os, platform, re, secrets, shutil, subprocess, sys, tarfile, tempfile, threading, time
+import hashlib, http.server, importlib.util, json, os, platform, re, secrets, shutil, subprocess, sys, tarfile, tempfile, threading, time
+from urllib.parse import parse_qs, urlsplit
 
 RES = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser("~")
@@ -31,6 +32,14 @@ SETUP_LABEL = "local.forwardist.setup-import"
 EMAIL_RE = re.compile(r"^[^@\s\"]+@[^@\s\"]+\.[^@\s\"]+$")
 MOCK = os.environ.get("FORWARDIST_GUI_MOCK") == "1"
 FONTS = {"archivo.woff2"}
+
+GOOGLE = {"account": None, "url": None, "cancel": threading.Event()}   # the Google sign-in in progress / just finished
+
+def engine():
+    """The bundled engine as a module (Google sign-in helpers live there, next to the code that sends)."""
+    spec = importlib.util.spec_from_file_location("forwardist_engine", os.path.join(RES, "engine", "relay.py"))
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    return mod
 
 TOKEN = secrets.token_urlsafe(24)
 JOB = {"name": None, "running": False, "ok": None, "msg": "", "started": 0}
@@ -62,9 +71,14 @@ def install_engine():
     for d in (BASE, LOGS, os.path.dirname(READER), os.path.dirname(ARCHIVE)):
         os.makedirs(d, mode=0o700, exist_ok=True)
     src = os.path.join(RES, "engine", "relay.py")
+    changed = False
     if not os.path.exists(RELAY) or open(src, "rb").read() != open(RELAY, "rb").read():
         shutil.copyfile(src, RELAY + ".tmp"); os.chmod(RELAY + ".tmp", 0o600); os.replace(RELAY + ".tmp", RELAY)
+        changed = True
     install_python()
+    if changed and os.path.exists(os.path.join(BASE, "config.json")):
+        # an update can change how the background tasks are started; bring ones that are on up to date
+        threading.Thread(target=lambda: relay("refresh-agents", timeout=60), daemon=True).start()
 
 def install_python():
     """Keep a copy of the app's bundled Python in ~/Library/Forwardist, so the background
@@ -88,6 +102,7 @@ def reader_ok():
     if not os.path.exists(READER): return False
     c, out, _ = sh([READER, "--version"], timeout=20)
     if c != 0 or out != READER_VERSION: return False
+    if sh(["/usr/bin/codesign", "--verify", READER], timeout=60)[0] != 0: return False   # every byte still as signed
     c, _, err = sh(["/usr/bin/codesign", "-dv", READER], timeout=20)
     return ("TeamIdentifier=%s" % TEAM_ID) in err
 
@@ -112,7 +127,7 @@ def launchd_job():
 # ---------- state ----------
 MOCK_STATE = {"reader": False, "imported": False, "initialized": False, "keychain": False, "enabled": False, "agents": False,
               "account": None, "dest": None, "test_sent": False, "test_confirmed": False, "test_skipped": False, "last_error": None, "whatsapp": True,
-              "hide_codes": True, "groups": True, "keep_sent_days": 90, "filevault": "off"}
+              "hide_codes": True, "groups": True, "keep_sent_days": 90, "filevault": "off", "fda_blocked": False}
 
 def state():
     mac = platform.mac_ver()[0] or ("14.5" if MOCK else "")
@@ -120,10 +135,10 @@ def state():
     arch = platform.machine() if not MOCK else "arm64"
     s = {"mac": mac, "mac_ok": major >= 13, "arch": arch, "arch_ok": arch in ASSETS,
          "whatsapp": MOCK_STATE["whatsapp"] if MOCK else os.path.isdir("/Applications/WhatsApp.app"),
-         "python": platform.python_version(), "job": dict(JOB)}
+         "python": platform.python_version(), "job": dict(JOB), "google": {"account": GOOGLE["account"]}}
     if MOCK:
         m = MOCK_STATE
-        s.update(reader=m["reader"], status={"account": m["account"], "dest": m["dest"], "initialized": m["initialized"],
+        s.update(reader=m["reader"], status={"account": m["account"], "dest": m["dest"], "initialized": m["initialized"], "auth": "google",
                  "enabled": m["enabled"], "keychain": m["keychain"], "agents": {"import": m["agents"], "send": m["agents"]},
                  "batches": {"sent": 12, "pending": 1} if m["enabled"] else {}, "last_run_ok": int(time.time()) - 120 if m["enabled"] else None,
                  "last_error": m["last_error"], "archive_last_import": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 300)) if m["imported"] else None,
@@ -132,6 +147,9 @@ def state():
                  test_sent=m["test_sent"], test_confirmed=m["test_confirmed"], test_skipped=m["test_skipped"], filevault=m["filevault"])
         s["status"]["advanced"] = {"hide_codes": m["hide_codes"], "groups": m["groups"], "keep_sent_days": m["keep_sent_days"]}
         return s
+    if GOOGLE["account"] is None and not JOB["running"]:
+        GOOGLE["account"] = google_account_on_mac() or None
+        s["google"] = {"account": GOOGLE["account"]}
     s["reader"] = reader_ok()
     c, out, err = relay("status", "--json", timeout=60)
     try:
@@ -168,6 +186,13 @@ def job_install_reader():
     arch = platform.machine()
     if arch not in ASSETS: return False, "unsupported Mac type: %s" % arch
     asset, sha = ASSETS[arch]
+    bundled = os.path.join(RES, "reader", "arm64" if arch == "arm64" else "x86_64", "wacrawl")
+    if os.path.exists(bundled):   # release builds carry the reader inside the app: nothing to download
+        data = open(bundled, "rb").read()
+        lic = os.path.join(RES, "reader", "LICENSE")
+        lic_text = open(lic, "rb").read() if os.path.exists(lic) else b""
+        ok, msg = place_reader(data, lic_text)
+        if ok: return ok, msg      # otherwise fall through and fetch the pinned release instead
     with tempfile.TemporaryDirectory() as td:
         tgz = os.path.join(td, "w.tgz")
         c, _, err = sh(["/usr/bin/curl", "-fsSL", "--max-time", "300", "-o", tgz, URL.format(v=READER_VERSION, a=asset)], timeout=320)
@@ -180,6 +205,9 @@ def job_install_reader():
             data = t.extractfile(m).read()
             lic = next((m for m in t.getmembers() if os.path.basename(m.name) == "LICENSE" and m.isfile()), None)
             lic_text = t.extractfile(lic).read() if lic else b""
+    return place_reader(data, lic_text)
+
+def place_reader(data, lic_text):
     os.makedirs(os.path.dirname(READER), mode=0o700, exist_ok=True)
     if lic_text:   # MIT: its licence travels with every copy
         os.makedirs(os.path.dirname(READER_LICENSE), mode=0o700, exist_ok=True)
@@ -187,10 +215,24 @@ def job_install_reader():
     tmp = READER + ".tmp"
     with open(tmp, "wb") as f: f.write(data)
     os.chmod(tmp, 0o755); os.replace(tmp, READER)   # same path every time keeps the Full Disk Access grant
-    return (True, "installed") if reader_ok() else (False, "installed file failed the version/signature check")
+    if not reader_ok(): return False, "installed file failed the version/signature check"
+    icon = os.path.join(RES, "reader-icon.png")
+    if os.path.exists(WINDOW) and os.path.exists(icon):
+        # A friendlier face than the black "exec" icon when the person looks for it in Finder.
+        # The icon lives beside the file's contents, so the developer's signature still covers every byte
+        # of the program; if anything about it stops checking out, go back to the plain file.
+        sh([WINDOW, "--set-icon", icon, READER], timeout=20)
+        if not reader_ok():
+            with open(tmp, "wb") as f: f.write(data)
+            os.chmod(tmp, 0o755); os.replace(tmp, READER)
+            if not reader_ok(): return False, "installed file failed the version/signature check"
+    return True, "installed"
 
 def job_import():
-    if MOCK: time.sleep(4); MOCK_STATE["imported"] = True; return True, "imported"
+    if MOCK:
+        time.sleep(4)
+        if MOCK_STATE.get("fda_blocked"): return False, "macOS blocked access — make sure Forwardist Reader is in the Full Disk Access list and switched on, then try again"
+        MOCK_STATE["imported"] = True; return True, "imported"
     out = os.path.join(LOGS, "setup-import.out")
     sh(["/bin/launchctl", "remove", SETUP_LABEL])
     with open(out, "w"): pass
@@ -220,6 +262,73 @@ def job_import():
         sh(["/bin/launchctl", "remove", SETUP_LABEL])
 
 
+DONE_PAGE = """<!doctype html><meta charset="utf-8"><title>Forwardist</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1220;color:#e8eef8;font:16px -apple-system,system-ui,sans-serif}
+main{max-width:420px;padding:32px;text-align:center}h1{font-size:24px;margin:0 0 8px}p{color:#9fb0c8;line-height:1.5;margin:0}</style>
+<main><h1>%s</h1><p>%s</p><p id="c" style="margin-top:14px;font-size:14px;opacity:.7"></p></main>
+<script>let n=30;const c=document.getElementById("c");(function t(){if(n<=0){window.close();c.textContent="You can close this tab.";return}
+c.textContent="This tab closes in "+n+"s";n--;setTimeout(t,1000)})()</script>"""
+
+def job_google():
+    """Google sign-in: open Google's page in the browser, wait for it to come back to this Mac, keep the result in Keychain."""
+    GOOGLE["cancel"].clear(); GOOGLE["account"] = None
+    if MOCK:
+        time.sleep(2); GOOGLE["account"] = MOCK_STATE.get("google_account") or "you@gmail.com"; return True, "connected"
+    eng = engine()
+    if not (eng.GOOGLE_CLIENT_ID and eng.GOOGLE_CLIENT_SECRET):
+        return False, "google-not-ready"
+    verifier, challenge = eng.pkce_pair()
+    expect = secrets.token_urlsafe(24)
+    got = {}
+
+    class CB(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            q = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
+            if q.get("state") != expect or not (q.get("code") or q.get("error")):
+                self.send_response(404); self.end_headers(); return
+            got.update(q)
+            ok = bool(q.get("code"))
+            page = DONE_PAGE % (("You're signed in", "Go back to Forwardist to continue. You can close this tab.") if ok else
+                                ("Sign-in was cancelled", "Go back to Forwardist and try again whenever you're ready."))
+            body = page.encode()
+            self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), CB); srv.timeout = 1
+    redirect = "http://127.0.0.1:%d" % srv.server_port
+    GOOGLE["url"] = eng.google_auth_url(redirect, expect, challenge)
+    sh(["/usr/bin/open", GOOGLE["url"]])
+    try:
+        deadline = time.time() + 10 * 60
+        while not got and time.time() < deadline and not GOOGLE["cancel"].is_set():
+            srv.handle_request()
+    finally:
+        srv.server_close(); GOOGLE["url"] = None
+    if GOOGLE["cancel"].is_set(): return False, "google-cancelled"
+    if not got: return False, "google-timeout"
+    if got.get("error"): return False, "google-cancelled" if got["error"] == "access_denied" else "google-failed"
+    try:
+        email, refresh = eng.google_exchange(got["code"], verifier, redirect)
+    except eng.RelayError as e:
+        return False, "send-not-allowed" if str(e) == "send-not-allowed" else str(e)
+    except OSError:
+        return False, "google-offline"
+    c, out, err = relay("set-google-token", "--account", email, "--stdin", stdin=refresh + "\n")
+    if c != 0: return False, err_text(out, err)
+    GOOGLE["account"] = email
+    return True, "connected"
+
+def google_account_on_mac():
+    """The Gmail whose Google sign-in is saved in Keychain (so a restart mid-setup doesn't ask again)."""
+    c, out, err = sh(["/usr/bin/security", "find-generic-password", "-s", "forwardist-google"], timeout=20)
+    m = re.search(r'"acct"<blob>="([^"]+)"', (out or "") + (err or "")) if c == 0 else None
+    return m.group(1) if m and EMAIL_RE.match(m.group(1)) else None
+
+def google_saved(account):
+    if MOCK: return True
+    return sh(["/usr/bin/security", "find-generic-password", "-s", "forwardist-google", "-a", account])[0] == 0
+
 def job_save(account, dest, password, days):
     if MOCK:
         time.sleep(2)
@@ -227,12 +336,16 @@ def job_save(account, dest, password, days):
         MOCK_STATE.update(account=account, dest=dest, initialized=True, keychain=True, test_sent=True, test_confirmed=False); return True, "sent"
     c, out, err = relay("status", "--json", timeout=60)
     st = json.loads(out.splitlines()[-1]) if c == 0 and out else {}
+    google = not password.strip() and google_saved(account)
+    auth = ["--auth", "google"] if google else []
     if not st.get("initialized"):
-        c, out, err = relay("init", "--account", account, "--dest", dest, "--backfill-days", str(days), timeout=600)
+        c, out, err = relay("init", "--account", account, "--dest", dest, "--backfill-days", str(days), *auth, timeout=600)
     else:
-        c, out, err = relay("configure", "--account", account, "--dest", dest)
+        c, out, err = relay("configure", "--account", account, "--dest", dest, *(auth or ["--auth", "app-password"] if password.strip() else auth))
     if c != 0: return False, err_text(out, err)
-    if password.strip():
+    if google:
+        pass
+    elif password.strip():
         c, out, err = relay("set-password", "--stdin", stdin=password.strip() + "\n")
         if c != 0: return False, err_text(out, err)
     elif not st.get("keychain") or st.get("account") != account:
@@ -313,11 +426,14 @@ class H(http.server.BaseHTTPRequestHandler):
                 if what == "both": time.sleep(1)
                 if what in ("reader", "both"): sh(["/usr/bin/open", "-R", READER])
         elif p == "/api/import": res["started"] = start_job("import", job_import)
+        elif p == "/api/google": res["started"] = start_job("google", job_google)
+        elif p == "/api/google-again":
+            if GOOGLE["url"] and not MOCK: sh(["/usr/bin/open", GOOGLE["url"]])
+        elif p == "/api/google-cancel": GOOGLE["cancel"].set()
         elif p == "/api/save":
             acct, dest = (body.get("account") or "").strip(), (body.get("dest") or "").strip()
             pw, days = body.get("password") or "", 7 if body.get("backfill") == "7" else 0
             if not (EMAIL_RE.match(acct) and EMAIL_RE.match(dest)): res = {"ok": False, "msg": "bad-email"}
-            elif acct.lower() == dest.lower(): res = {"ok": False, "msg": "same-email"}
             else: res["started"] = start_job("save", job_save, acct, dest, pw, days)
         elif p == "/api/enable":
             res["started"] = start_job("enable", job_enable) if body.get("ack") is True else False
@@ -346,7 +462,7 @@ class H(http.server.BaseHTTPRequestHandler):
             res["started"] = start_job("uninstall", job_simple, "uninstall", "--purge") if body.get("confirm") == "REMOVE" else False
         elif p == "/api/open-url":
             u = body.get("url", "")
-            if u in ("https://myaccount.google.com/apppasswords", "https://myaccount.google.com/signinoptions/twosv",
+            if u in ("https://myaccount.google.com/apppasswords", "https://myaccount.google.com/connections", "https://myaccount.google.com/signinoptions/twosv",
                      "https://myaccount.google.com/security", "https://www.whatsapp.com/download") and not MOCK:
                 sh(["/usr/bin/open", u])
         else:
@@ -357,10 +473,26 @@ class H(http.server.BaseHTTPRequestHandler):
 def watchdog():
     while True:
         time.sleep(10)
+        if WINPROC and WINPROC[0].poll() is None:
+            continue   # our window is open: stay up even if its timers are napping in the background
         if time.time() - LAST_PING[0] > 120 and not JOB["running"]:
             os._exit(0)
 
 URL_FILE = os.path.join(BASE, ".gui-url")
+WINDOW = os.path.join(os.path.dirname(RES), "MacOS", "ForwardistWindow")
+
+WINPROC = []   # the window process this server opened, if any
+
+def show(url, track=False):
+    """Open the page in Forwardist's own window; fall back to the default browser."""
+    if os.path.exists(WINDOW) and os.access(WINDOW, os.X_OK) and not os.environ.get("FORWARDIST_BROWSER"):
+        try:
+            p = subprocess.Popen([WINDOW, url + "&app=1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            if track: WINPROC[:] = [p]
+            return
+        except OSError:
+            pass
+    subprocess.Popen(["/usr/bin/open", url])
 
 def reuse_running():
     """If a window server is already running, just reopen its page."""
@@ -370,7 +502,7 @@ def reuse_running():
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # never route localhost through a proxy
         with opener.open(url, timeout=3) as r:
             if r.status == 200:
-                subprocess.Popen(["/usr/bin/open", url]); return True
+                show(url); return True
     except Exception:
         pass
     return False
@@ -386,7 +518,7 @@ def main():
         os.chmod(URL_FILE, 0o600)
     threading.Thread(target=watchdog, daemon=True).start()
     if sys.platform == "darwin" and not MOCK:
-        subprocess.Popen(["/usr/bin/open", url])
+        show(url, track=True)
     else:
         print(url, flush=True)
     srv.serve_forever()

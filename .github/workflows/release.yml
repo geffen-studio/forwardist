@@ -9,7 +9,9 @@ env:
   PYTHONDONTWRITEBYTECODE: "1"   # cache files inside the app would break its signature
 jobs:
   release:
-    runs-on: macos-15
+    # Intel runner: GitHub's Apple-silicon Macs are short on capacity right now. The app is built
+    # for both kinds of Mac either way (both Pythons, both window binaries, both readers).
+    runs-on: macos-15-intel
     permissions:
       contents: write        # create the release, update install.sh
       id-token: write        # build attestations
@@ -23,7 +25,11 @@ jobs:
           case "$V" in [0-9]*.[0-9]*.[0-9]*) ;; *) echo "bad version: $V"; exit 1 ;; esac
           echo "V=$V" >> "$GITHUB_ENV"
       - run: scripts/bundle_python.sh
-      - run: scripts/build_app.sh "$V" "$GITHUB_RUN_NUMBER"
+      - name: Build (adds the Google sign-in secret from the repository's Actions secrets)
+        env: {GOOGLE_CLIENT_SECRET: "${{ secrets.GOOGLE_CLIENT_SECRET }}"}
+        run: |
+          [ -n "$GOOGLE_CLIENT_SECRET" ] || { echo "GOOGLE_CLIENT_SECRET is not set"; exit 1; }
+          scripts/build_app.sh "$V" "$GITHUB_RUN_NUMBER"
       - run: scripts/smoke.sh build/Forwardist.app
       - name: The signature is intact before packaging
         run: codesign --verify --deep --strict build/Forwardist.app
@@ -39,6 +45,8 @@ jobs:
           cd dist && shasum -a 256 * > SHA256SUMS && cat SHA256SUMS
       - name: The installer works with this zip before anything is published
         run: scripts/test_install.sh "dist/Forwardist-$V.zip"
+      - name: The disk image opens and the app inside it works
+        run: scripts/test_dmg.sh "dist/Forwardist-$V.dmg"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with: {subject-path: "dist/Forwardist-*"}
       - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
@@ -49,7 +57,8 @@ jobs:
           files: dist/*
           generate_release_notes: true
           prerelease: ${{ contains(env.V, '-') }}
-      - name: Pin the new checksum in install.sh
+      - name: Pin the new checksum in install.sh (official releases only; betas never change the public command)
+        if: ${{ !contains(env.V, '-') }}
         run: |
           SUM=$(shasum -a 256 "dist/Forwardist-$V.zip" | cut -d' ' -f1)
           git fetch origin main && git checkout main
@@ -59,6 +68,7 @@ jobs:
           git commit -am "install.sh: pin v$V" && git push origin main
   verify-install:
     needs: release
+    if: ${{ !contains(inputs.version, '-') && !contains(github.ref_name, '-') }}
     runs-on: macos-15
     steps:
       - name: The public one-line install command works
